@@ -22,14 +22,33 @@ local function slotKey(bag, slot)
     return bag .. ":" .. slot
 end
 
--- Returns a reason when the slot holds a leftover quest item, otherwise nil
+-- True when the quest is in your quest log in any state (active, ready to turn in, failed).
+-- If the API is missing we assume it is, so nothing gets flagged by mistake.
+local function isInQuestLog(questID)
+    if C_QuestLog.GetLogIndexForQuestID then
+        return C_QuestLog.GetLogIndexForQuestID(questID) ~= nil
+    end
+    if C_QuestLog.IsOnQuest then
+        return C_QuestLog.IsOnQuest(questID)
+    end
+    return true
+end
+
+-- Returns a reason when the slot holds a leftover quest item, otherwise nil.
+-- An item is only flagged when it names a quest that is no longer in your log.
 local function getLeftoverReason(bag, slot)
     local questInfo = C_Container.GetContainerItemQuestInfo(bag, slot)
     if not questInfo or not questInfo.isQuestItem or questInfo.isActive then
         return nil
     end
     local questID = questInfo.questID
-    if questID and questID > 0 and C_QuestLog.IsQuestFlaggedCompleted(questID) then
+    if not questID or questID <= 0 then
+        return nil -- no quest named, so we cannot tell whether it is still needed
+    end
+    if isInQuestLog(questID) then
+        return nil
+    end
+    if C_QuestLog.IsQuestFlaggedCompleted(questID) then
         return "quest turned in"
     end
     return "no active quest"
@@ -244,6 +263,30 @@ for _, eventName in ipairs({
 end
 events:SetScript("OnEvent", refresh)
 
+-- Adds a Cleanup button to the backpack window, next to its close button.
+-- Both the combined and the separate backpack frames get one, so it shows
+-- whichever layout the bags are using.
+local function addBagButton()
+    local parents = { ContainerFrameCombinedBags, _G.ContainerFrame1 }
+    for _, parent in ipairs(parents) do
+        if parent and not parent.dhaubtoolsButton then
+            local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+            button:SetSize(80, 22)
+            button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -34, -5)
+            button:SetText("Cleanup")
+            button:SetScript("OnClick", openCleanupWindow)
+            parent.dhaubtoolsButton = button
+        end
+    end
+end
+
+local buttonLoader = CreateFrame("Frame")
+buttonLoader:RegisterEvent("PLAYER_LOGIN")
+buttonLoader:SetScript("OnEvent", function(self)
+    addBagButton()
+    self:UnregisterEvent("PLAYER_LOGIN")
+end)
+
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent", function(self, event, loadedName)
@@ -267,7 +310,8 @@ description:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -12)
 description:SetWidth(520)
 description:SetJustifyH("LEFT")
 description:SetText("Leftover quest items are quest items that no active quest needs: "
-    .. "quests already turned in, or items with no quest left. "
+    .. "quests already turned in, or quests you no longer have. "
+    .. "Items for quests in your log are never flagged. "
     .. "Destroying always asks for confirmation first.")
 
 local highlightCheck = CreateFrame("CheckButton", "DhaubtoolsHighlightCheck", panel, "UICheckButtonTemplate")

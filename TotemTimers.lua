@@ -1,14 +1,16 @@
--- Shaman totem timers: four vertical bars in a row, one per totem element.
+-- Shaman totem timers: one bar per totem element, shown only while that totem is up.
 -- Each bar drains as the totem's remaining duration runs out.
+-- Bars can be vertical (side by side) or horizontal (stacked).
 -- Configure in Esc > Options > AddOns > Dhaubtools > Totem Timers (or type /dhaubtotems).
 -- Unlocking the bars lets you drag them to move, or drag the corner grip to resize.
 
 local _, ns = ...
 
 local SPACING = 6
-local DEFAULT_WIDTH, DEFAULT_HEIGHT = 58, 50
+local VERTICAL_SIZE = { 58, 50 }
+local HORIZONTAL_SIZE = { 160, 80 }
 local DEFAULT_OFFSET_Y = -200
-local MIN_WIDTH, MIN_HEIGHT = 34, 20
+local MIN_WIDTH, MIN_HEIGHT = 34, 40
 local MAX_WIDTH, MAX_HEIGHT = 400, 400
 local GRIP_SIZE = 12
 local WHITE_TEXTURE = "Interface\\Buttons\\WHITE8X8"
@@ -16,19 +18,25 @@ local WHITE_TEXTURE = "Interface\\Buttons\\WHITE8X8"
 -- Index matches the totem slot used by GetTotemInfo(slot)
 local SLOTS = {
     { color = { 1.00, 0.20, 0.15 } }, -- 1: Fire  (red)
-    { color = { 0.60, 0.40, 0.15 } }, -- 2: Earth (brown)
+    { color = { 0.25, 0.85, 0.25 } }, -- 2: Earth (green)
     { color = { 0.20, 0.50, 1.00 } }, -- 3: Water (blue)
-    { color = { 0.85, 0.95, 1.00 } }, -- 4: Air   (pale cyan-white)
+    { color = { 0.85, 0.80, 1.00 } }, -- 4: Air   (white with a faint violet tint)
 }
 
 local classToken = select(2, UnitClass("player"))
 
 if classToken == "SHAMAN" then
-    local barHeight = DEFAULT_HEIGHT
+    local horizontal = false
     local unlocked = false
+    local barLength = VERTICAL_SIZE[2] -- length of each bar along its fill direction
+
+    local function defaultSize()
+        local size = horizontal and HORIZONTAL_SIZE or VERTICAL_SIZE
+        return size[1], size[2]
+    end
 
     local container = CreateFrame("Frame", "DhaubtoolsTotemBars", UIParent)
-    container:SetSize(DEFAULT_WIDTH, DEFAULT_HEIGHT)
+    container:SetSize(defaultSize())
     container:SetPoint("CENTER", UIParent, "CENTER", 0, DEFAULT_OFFSET_Y)
     container:SetClampedToScreen(true)
     container:SetMovable(true)
@@ -57,8 +65,6 @@ if classToken == "SHAMAN" then
         background:SetVertexColor(0, 0, 0, 0.6)
 
         local fill = bar:CreateTexture(nil, "ARTWORK")
-        fill:SetPoint("BOTTOMLEFT")
-        fill:SetPoint("BOTTOMRIGHT")
         fill:SetTexture(WHITE_TEXTURE)
         fill:SetVertexColor(unpack(slot.color))
 
@@ -67,16 +73,31 @@ if classToken == "SHAMAN" then
         bar:Hide()
     end
 
-    -- Spread the bars evenly across the container's current size
+    -- Places the bars: side by side when vertical, stacked top to bottom when horizontal
     local function layoutBars()
         local width, height = container:GetSize()
-        local barWidth = (width - (#SLOTS - 1) * SPACING) / #SLOTS
-        barHeight = height
+        local count = #SLOTS
 
         for i, slot in ipairs(SLOTS) do
-            slot.bar:SetSize(barWidth, height)
-            slot.bar:SetPoint("LEFT", container, "LEFT", (i - 1) * (barWidth + SPACING), 0)
+            slot.bar:ClearAllPoints()
+            slot.fill:ClearAllPoints()
+
+            if horizontal then
+                local barHeight = (height - (count - 1) * SPACING) / count
+                slot.bar:SetSize(width, barHeight)
+                slot.bar:SetPoint("TOPLEFT", container, "TOPLEFT", 0, -(i - 1) * (barHeight + SPACING))
+                slot.fill:SetPoint("TOPLEFT")
+                slot.fill:SetPoint("BOTTOMLEFT")
+            else
+                local barWidth = (width - (count - 1) * SPACING) / count
+                slot.bar:SetSize(barWidth, height)
+                slot.bar:SetPoint("LEFT", container, "LEFT", (i - 1) * (barWidth + SPACING), 0)
+                slot.fill:SetPoint("BOTTOMLEFT")
+                slot.fill:SetPoint("BOTTOMRIGHT")
+            end
         end
+
+        barLength = horizontal and width or height
     end
 
     local function saveState()
@@ -89,6 +110,7 @@ if classToken == "SHAMAN" then
             y = y,
             width = width,
             height = height,
+            horizontal = horizontal,
         }
     end
 
@@ -98,9 +120,19 @@ if classToken == "SHAMAN" then
             return
         end
 
+        horizontal = saved.horizontal == true
         container:ClearAllPoints()
         container:SetPoint(saved.point, UIParent, saved.relativePoint, saved.x, saved.y)
         container:SetSize(saved.width, saved.height)
+        layoutBars()
+    end
+
+    -- Switching layout resets the size to that layout's default
+    local function setHorizontal(value)
+        horizontal = value
+        container:SetSize(defaultSize())
+        layoutBars()
+        saveState()
     end
 
     local function setUnlocked(value)
@@ -180,13 +212,13 @@ if classToken == "SHAMAN" then
         end
     end
 
-    local setWidth = createSlider("DhaubtoolsWidthSlider", "Width", MIN_WIDTH, MAX_WIDTH, -110, function(value)
+    local setWidth = createSlider("DhaubtoolsWidthSlider", "Width", MIN_WIDTH, MAX_WIDTH, -140, function(value)
         local _, height = container:GetSize()
         container:SetSize(value, height)
         saveState()
     end)
 
-    local setHeight = createSlider("DhaubtoolsHeightSlider", "Height", MIN_HEIGHT, MAX_HEIGHT, -170, function(value)
+    local setHeight = createSlider("DhaubtoolsHeightSlider", "Height", MIN_HEIGHT, MAX_HEIGHT, -200, function(value)
         local width = container:GetSize()
         container:SetSize(width, value)
         saveState()
@@ -194,14 +226,24 @@ if classToken == "SHAMAN" then
 
     local refreshOptions
 
+    local horizontalCheck = CreateFrame("CheckButton", "DhaubtoolsHorizontalCheck", panel, "UICheckButtonTemplate")
+    horizontalCheck:SetPoint("TOPLEFT", 12, -100)
+    local horizontalLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    horizontalLabel:SetPoint("LEFT", horizontalCheck, "RIGHT", 4, 0)
+    horizontalLabel:SetText("Horizontal bars (switching resets the size to that layout's default)")
+    horizontalCheck:SetScript("OnClick", function(self)
+        setHorizontal(self:GetChecked() and true or false)
+        refreshOptions()
+    end)
+
     local resetButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     resetButton:SetSize(200, 24)
-    resetButton:SetPoint("TOPLEFT", 16, -240)
+    resetButton:SetPoint("TOPLEFT", 16, -270)
     resetButton:SetText("Reset position and size")
     resetButton:SetScript("OnClick", function()
         container:ClearAllPoints()
         container:SetPoint("CENTER", UIParent, "CENTER", 0, DEFAULT_OFFSET_Y)
-        container:SetSize(DEFAULT_WIDTH, DEFAULT_HEIGHT)
+        container:SetSize(defaultSize())
         saveState()
         refreshOptions()
     end)
@@ -210,6 +252,7 @@ if classToken == "SHAMAN" then
     refreshOptions = function()
         syncing = true
         unlockCheck:SetChecked(unlocked)
+        horizontalCheck:SetChecked(horizontal)
         syncing = false
         local width, height = container:GetSize()
         setWidth(math.floor(width + 0.5))
@@ -224,20 +267,20 @@ if classToken == "SHAMAN" then
         local now = GetTime()
 
         for i, slot in ipairs(SLOTS) do
+            -- An empty totem slot can report a duration of 0, so only a running totem counts
             local haveTotem, _, startTime, duration = GetTotemInfo(i)
+            local fraction = 0
+            if haveTotem and duration and duration > 0 then
+                fraction = math.min(((startTime or 0) + duration - now) / duration, 1)
+            end
 
-            if haveTotem then
-                local fraction = 1
-                if duration and duration > 0 then
-                    fraction = (startTime + duration - now) / duration
-                end
-
-                if fraction > 0 then
-                    slot.fill:SetHeight(barHeight * math.min(fraction, 1))
-                    slot.bar:Show()
+            if fraction > 0 then
+                if horizontal then
+                    slot.fill:SetWidth(barLength * fraction)
                 else
-                    slot.bar:Hide()
+                    slot.fill:SetHeight(barLength * fraction)
                 end
+                slot.bar:Show()
             else
                 slot.bar:Hide()
             end
