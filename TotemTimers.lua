@@ -1,7 +1,9 @@
 -- Shaman totem timers: four vertical bars in a row, one per totem element.
 -- Each bar drains as the totem's remaining duration runs out.
--- Configure in Esc > Options > AddOns > Dhaubtools (or type /dhaubtotems).
+-- Configure in Esc > Options > AddOns > Dhaubtools > Totem Timers (or type /dhaubtotems).
 -- Unlocking the bars lets you drag them to move, or drag the corner grip to resize.
+
+local _, ns = ...
 
 local SPACING = 6
 local DEFAULT_WIDTH, DEFAULT_HEIGHT = 58, 50
@@ -19,7 +21,7 @@ local SLOTS = {
     { color = { 0.85, 0.95, 1.00 } }, -- 4: Air   (pale cyan-white)
 }
 
-local _, classToken = UnitClass("player")
+local classToken = select(2, UnitClass("player"))
 
 if classToken == "SHAMAN" then
     local barHeight = DEFAULT_HEIGHT
@@ -129,17 +131,13 @@ if classToken == "SHAMAN" then
     layoutBars()
     setUnlocked(false)
 
-    -- Options page: Esc > Options > AddOns > Dhaubtools
+    -- Options page: Esc > Options > AddOns > Dhaubtools > Totem Timers
     local panel = CreateFrame("Frame")
     local syncing = false
 
     local heading = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     heading:SetPoint("TOPLEFT", 16, -16)
-    heading:SetText("Dhaubtools")
-
-    local totemHeading = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    totemHeading:SetPoint("TOPLEFT", 16, -48)
-    totemHeading:SetText("Totem timers")
+    heading:SetText("Totem Timers")
 
     local unlockCheck = CreateFrame("CheckButton", "DhaubtoolsUnlockCheck", panel, "UICheckButtonTemplate")
     unlockCheck:SetPoint("TOPLEFT", 12, -70)
@@ -219,8 +217,7 @@ if classToken == "SHAMAN" then
     end
     panel:SetScript("OnShow", refreshOptions)
 
-    local category = Settings.RegisterCanvasLayoutCategory(panel, "Dhaubtools")
-    Settings.RegisterAddOnCategory(category)
+    local category = Settings.RegisterCanvasLayoutSubcategory(ns.category, panel, "Totem Timers")
 
     local updater = CreateFrame("Frame")
     updater:SetScript("OnUpdate", function()
@@ -249,8 +246,8 @@ if classToken == "SHAMAN" then
 
     local loader = CreateFrame("Frame")
     loader:RegisterEvent("ADDON_LOADED")
-    loader:SetScript("OnEvent", function(_, _, addonName)
-        if addonName == "Dhaubtools" then
+    loader:SetScript("OnEvent", function(_self, event, loadedName)
+        if event == "ADDON_LOADED" and loadedName == "Dhaubtools" then
             DhaubtoolsDB = DhaubtoolsDB or {}
             restoreState()
         end

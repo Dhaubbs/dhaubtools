@@ -1,0 +1,294 @@
+-- Bag cleanup: highlights leftover quest items in your bags and lets you destroy them.
+-- A quest item is leftover when no active quest needs it (quests already turned in,
+-- or RP/junk quest items with no quest left). Destroying always asks for confirmation
+-- first, and the slot is re-checked before anything is deleted.
+-- Configure in Esc > Options > AddOns > Dhaubtools > Bag Cleanup.
+
+local addonName, ns = ...
+
+local HIGHLIGHT_COLOR = { 1.00, 0.15, 0.15, 0.35 }
+local BAG_COUNT = 5 -- bag 0 (backpack) through 4, plus 5 (reagent bag where it exists)
+local MAX_ROWS = 14
+local ROW_HEIGHT = 26
+local POPUP_NAME = "DHAUBTOOLS_DESTROY_ITEM"
+
+local highlightEnabled = true
+local leftover = {}   -- entries from the last scan
+local leftoverAt = {} -- "bag:slot" -> true, used for highlighting
+local cleanupFrame
+local updateList      -- assigned below; refresh() calls it when the window is open
+
+local function slotKey(bag, slot)
+    return bag .. ":" .. slot
+end
+
+-- Returns a reason when the slot holds a leftover quest item, otherwise nil
+local function getLeftoverReason(bag, slot)
+    local questInfo = C_Container.GetContainerItemQuestInfo(bag, slot)
+    if not questInfo or not questInfo.isQuestItem or questInfo.isActive then
+        return nil
+    end
+    local questID = questInfo.questID
+    if questID and questID > 0 and C_QuestLog.IsQuestFlaggedCompleted(questID) then
+        return "quest turned in"
+    end
+    return "no active quest"
+end
+
+local function scanBags()
+    leftover = {}
+    leftoverAt = {}
+    for bag = 0, BAG_COUNT do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            local reason = getLeftoverReason(bag, slot)
+            local info = reason and C_Container.GetContainerItemInfo(bag, slot)
+            if info then
+                leftover[#leftover + 1] = {
+                    bag = bag,
+                    slot = slot,
+                    itemID = info.itemID,
+                    link = info.hyperlink,
+                    count = info.stackCount or 1,
+                    reason = reason,
+                }
+                leftoverAt[slotKey(bag, slot)] = true
+            end
+        end
+    end
+end
+
+-- Calls callback for every item button in the bag windows (combined or separate)
+local function eachItemButton(callback)
+    local containers = {}
+    if ContainerFrameCombinedBags then
+        containers[#containers + 1] = ContainerFrameCombinedBags
+    end
+    for index = 1, NUM_CONTAINER_FRAMES or 13 do
+        local containerFrame = _G["ContainerFrame" .. index]
+        if containerFrame then
+            containers[#containers + 1] = containerFrame
+        end
+    end
+    for _, containerFrame in ipairs(containers) do
+        if containerFrame.EnumerateValidItems then
+            for _index, button in containerFrame:EnumerateValidItems() do
+                callback(button)
+            end
+        end
+    end
+end
+
+local function getHighlightTexture(button)
+    if not button.dhaubtoolsHighlight then
+        local texture = button:CreateTexture(nil, "OVERLAY")
+        texture:SetAllPoints()
+        texture:SetColorTexture(unpack(HIGHLIGHT_COLOR))
+        button.dhaubtoolsHighlight = texture
+    end
+    return button.dhaubtoolsHighlight
+end
+
+local function updateHighlights()
+    eachItemButton(function(button)
+        local bag, slot = button:GetBagID(), button:GetID()
+        if bag and slot then
+            local show = highlightEnabled and leftoverAt[slotKey(bag, slot)] == true
+            if show or button.dhaubtoolsHighlight then
+                getHighlightTexture(button):SetShown(show)
+            end
+        end
+    end)
+end
+
+local function refresh()
+    scanBags()
+    updateHighlights()
+    if cleanupFrame and cleanupFrame:IsShown() then
+        updateList()
+    end
+end
+
+local function destroyEntry(entry)
+    -- Bags may have changed since the list was built, so check the slot again
+    local info = C_Container.GetContainerItemInfo(entry.bag, entry.slot)
+    local stillLeftover = getLeftoverReason(entry.bag, entry.slot) ~= nil
+    if info and info.itemID == entry.itemID and stillLeftover then
+        ClearCursor()
+        C_Container.PickupContainerItem(entry.bag, entry.slot)
+        DeleteCursorItem()
+        ClearCursor()
+    else
+        print("|cff33ff99Dhaubtools|r that slot changed, so nothing was destroyed.")
+    end
+    refresh()
+end
+
+StaticPopupDialogs[POPUP_NAME] = {
+    text = "Destroy %s? This cannot be undone.",
+    button1 = "Destroy",
+    button2 = "Cancel",
+    OnAccept = function(_popup, entry)
+        destroyEntry(entry)
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+local function requestDestroy(entry)
+    local name = entry.link or ("item " .. entry.itemID)
+    if entry.count > 1 then
+        name = entry.count .. " x " .. name
+    end
+    StaticPopup_Show(POPUP_NAME, name, nil, entry)
+end
+
+local function createCleanupFrame()
+    local frame = CreateFrame("Frame", "DhaubtoolsCleanupFrame", UIParent, "BasicFrameTemplateWithInset")
+    frame:SetSize(380, 470)
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:Hide()
+    table.insert(UISpecialFrames, "DhaubtoolsCleanupFrame") -- Esc closes it
+    frame.TitleText:SetText("Dhaubtools: Bag Cleanup")
+
+    frame.summary = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    frame.summary:SetPoint("TOPLEFT", 16, -34)
+    frame.summary:SetWidth(348)
+    frame.summary:SetJustifyH("LEFT")
+
+    frame.rows = {}
+    for index = 1, MAX_ROWS do
+        local row = CreateFrame("Frame", nil, frame)
+        row:SetSize(348, ROW_HEIGHT)
+        row:SetPoint("TOPLEFT", 16, -60 - (index - 1) * ROW_HEIGHT)
+
+        row.text = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        row.text:SetPoint("LEFT", 0, 0)
+        row.text:SetWidth(256)
+        row.text:SetJustifyH("LEFT")
+        row.text:SetWordWrap(false)
+
+        row.button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        row.button:SetSize(80, 22)
+        row.button:SetPoint("RIGHT", 0, 0)
+        row.button:SetText("Destroy")
+        row.button:SetScript("OnClick", function(self)
+            local entry = self:GetParent().entry
+            if entry then
+                requestDestroy(entry)
+            end
+        end)
+
+        frame.rows[index] = row
+    end
+
+    frame.more = frame:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+    frame.more:SetPoint("TOPLEFT", 16, -60 - MAX_ROWS * ROW_HEIGHT - 4)
+
+    return frame
+end
+
+updateList = function()
+    local frame = cleanupFrame
+    if #leftover == 0 then
+        frame.summary:SetText("No leftover quest items in your bags.")
+    else
+        frame.summary:SetText(#leftover .. " leftover quest item(s). Destroying asks for confirmation first.")
+    end
+
+    for index, row in ipairs(frame.rows) do
+        local entry = leftover[index]
+        row.entry = entry
+        if entry then
+            local prefix = entry.count > 1 and (entry.count .. " x ") or ""
+            row.text:SetText(prefix .. (entry.link or ("item " .. entry.itemID)) .. "  |cff999999" .. entry.reason .. "|r")
+            row:Show()
+        else
+            row:Hide()
+        end
+    end
+
+    local hidden = #leftover - MAX_ROWS
+    if hidden > 0 then
+        frame.more:SetText("...and " .. hidden .. " more. Destroy some to see the rest.")
+    else
+        frame.more:SetText("")
+    end
+end
+
+local function openCleanupWindow()
+    cleanupFrame = cleanupFrame or createCleanupFrame()
+    scanBags()
+    updateList()
+    cleanupFrame:Show()
+end
+
+-- Events that can change which bag slots hold leftover quest items
+local events = CreateFrame("Frame")
+for _, eventName in ipairs({
+    "PLAYER_ENTERING_WORLD",
+    "BAG_UPDATE_DELAYED",
+    "QUEST_LOG_UPDATE",
+    "QUEST_REMOVED",
+    "QUEST_TURNED_IN",
+}) do
+    events:RegisterEvent(eventName)
+end
+events:SetScript("OnEvent", refresh)
+
+local loader = CreateFrame("Frame")
+loader:RegisterEvent("ADDON_LOADED")
+loader:SetScript("OnEvent", function(self, event, loadedName)
+    if event == "ADDON_LOADED" and loadedName == addonName then
+        DhaubtoolsDB = DhaubtoolsDB or {}
+        DhaubtoolsDB.bags = DhaubtoolsDB.bags or {}
+        highlightEnabled = DhaubtoolsDB.bags.highlight ~= false
+        self:UnregisterEvent("ADDON_LOADED")
+    end
+end)
+
+-- Options page: Esc > Options > AddOns > Dhaubtools > Bag Cleanup
+local panel = CreateFrame("Frame")
+
+local heading = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+heading:SetPoint("TOPLEFT", 16, -16)
+heading:SetText("Bag Cleanup")
+
+local description = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+description:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -12)
+description:SetWidth(520)
+description:SetJustifyH("LEFT")
+description:SetText("Leftover quest items are quest items that no active quest needs: "
+    .. "quests already turned in, or items with no quest left. "
+    .. "Destroying always asks for confirmation first.")
+
+local highlightCheck = CreateFrame("CheckButton", "DhaubtoolsHighlightCheck", panel, "UICheckButtonTemplate")
+highlightCheck:SetPoint("TOPLEFT", 12, -90)
+local highlightLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+highlightLabel:SetPoint("LEFT", highlightCheck, "RIGHT", 4, 0)
+highlightLabel:SetText("Highlight leftover quest items in bags")
+highlightCheck:SetScript("OnClick", function(self)
+    highlightEnabled = self:GetChecked() and true or false
+    DhaubtoolsDB.bags.highlight = highlightEnabled
+    refresh()
+end)
+
+local openButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+openButton:SetPoint("TOPLEFT", 16, -130)
+openButton:SetSize(200, 22)
+openButton:SetText("Open cleanup list")
+openButton:SetScript("OnClick", openCleanupWindow)
+
+panel:SetScript("OnShow", function()
+    highlightCheck:SetChecked(highlightEnabled)
+end)
+
+Settings.RegisterCanvasLayoutSubcategory(ns.category, panel, "Bag Cleanup")
