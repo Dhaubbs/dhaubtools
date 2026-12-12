@@ -264,6 +264,7 @@ end
 events:SetScript("OnEvent", refresh)
 
 -- Adds a Cleanup button to the backpack window, next to its close button.
+-- Bag frames may be created after login, so this also runs whenever the bags open.
 -- Both the combined and the separate backpack frames get one, so it shows
 -- whichever layout the bags are using.
 local function addBagButton()
@@ -282,10 +283,14 @@ end
 
 local buttonLoader = CreateFrame("Frame")
 buttonLoader:RegisterEvent("PLAYER_LOGIN")
-buttonLoader:SetScript("OnEvent", function(self)
-    addBagButton()
-    self:UnregisterEvent("PLAYER_LOGIN")
-end)
+buttonLoader:SetScript("OnEvent", addBagButton)
+
+-- Bag open functions create the frames on first use, so try again after each one
+for _, openFunction in ipairs({ "OpenAllBags", "ToggleAllBags", "OpenBackpack", "ToggleBackpack", "OpenBag" }) do
+    if type(_G[openFunction]) == "function" then
+        hooksecurefunc(openFunction, addBagButton)
+    end
+end
 
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
