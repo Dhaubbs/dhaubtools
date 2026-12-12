@@ -1,0 +1,9 @@
+## Interface: 120000
+## Title: Dhaubtools
+## Notes: Personal utility addon
+## Author: Dhaubbs
+## Version: 0.1.0
+## SavedVariables: DhaubtoolsDB
+
+Dhaubtools.lua
+TotemTimers.lua

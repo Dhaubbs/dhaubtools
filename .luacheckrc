@@ -1,0 +1,30 @@
+-- luacheck configuration for a World of Warcraft addon (Lua 5.1 runtime)
+std = "lua51"
+max_line_length = false
+codes = true
+
+-- Ignore unused-argument warnings for names starting with an underscore
+ignore = { "211/_.*", "212/_.*", "213/_.*" }
+
+-- Globals the WoW client provides
+read_globals = {
+    -- Frames and UI
+    "CreateFrame", "UIParent", "GameTooltip", "StaticPopupDialogs", "StaticPopup_Show",
+    "UIErrorsFrame", "DEFAULT_CHAT_FRAME", "ChatFrame1",
+    -- Events and timers
+    "C_Timer", "GetTime", "time", "date",
+    -- Print and formatting helpers
+    "print", "format", "strsplit", "strtrim", "strjoin", "tinsert", "tremove", "wipe",
+    "table", "string", "math", "bit",
+    -- Unit and player info
+    "UnitName", "UnitClass", "UnitLevel", "UnitExists", "UnitGUID", "UnitHealth",
+    "UnitHealthMax", "UnitAffectingCombat", "InCombatLockdown", "IsInGroup", "IsInRaid",
+    "GetRealmName", "GetLocale", "GetTotemInfo", "Settings",
+}
+
+-- Globals this addon may write to. Add SavedVariables and slash-command
+-- globals here as they are introduced, e.g.:
+-- globals = { "TotemAddonDB", "SLASH_TOTEM1" }
+globals = { "DhaubtoolsDB", "SLASH_DHAUBTOTEMS1", "SlashCmdList" }
+
+exclude_files = { ".luarocks/", "libs/" }

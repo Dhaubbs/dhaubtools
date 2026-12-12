@@ -1,0 +1,10 @@
+# Lua / luacheck
+.luacheckcache
+.luarocks/
+*.bak
+*.orig
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
