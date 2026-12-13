@@ -140,6 +140,19 @@ local function RefreshKnown()
     end
 end
 
+-- TEMP debug: dump spellbook entries that look like demon summons. Remove after diagnosis.
+local function DebugSummons()
+    print("|cff33ff99DHT pet debug|r tabs=" .. GetNumSpellTabs())
+    for name, i in pairs(KnownSummons()) do
+        if name:find("Summon") or name:find("Grimoire") or name:find("Demon") then
+            print("  book " .. i .. ": " .. name)
+        end
+    end
+    for _, b in ipairs(slots) do
+        print("  slot " .. b.spell .. " known=" .. tostring(b.known))
+    end
+end
+
 local function SavePosition()
     local point, _, relPoint, x, y = bar:GetPoint()
     DhaubtoolsDB = DhaubtoolsDB or {}
@@ -215,6 +228,7 @@ driver:SetScript("OnEvent", function(_, event, unit)
             Build()
             RefreshKnown()
             Refresh()
+            C_Timer.After(2, DebugSummons)
         end
         return
     end
