@@ -25,6 +25,7 @@ read_globals = {
     "GetNumSpellTabs", "GetSpellTabInfo", "GetSpellBookItemName", "GetSpellTexture", "BOOKTYPE_SPELL",
     "UnitCreatureFamily", "SetPortraitTexture",
     "IsInInstance", "UnitIsVisible", "UnitIsConnected", "UnitIsDeadOrGhost", "UnitPosition", "RAID_CLASS_COLORS", "C_IncomingSummon",
+    "PetFrame", "PowerBarColor", "UnitPower", "UnitPowerMax", "UnitPowerType", "C_AddOns",
 }
 
 -- Globals this addon may write to. Add SavedVariables and slash-command

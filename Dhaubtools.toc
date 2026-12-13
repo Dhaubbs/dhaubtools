@@ -11,6 +11,7 @@ TotemTimers.lua
 BagCleaner.lua
 WorldMapPortals.lua
 WarlockPets.lua
+PetManaBar.lua
 SummonHelper.lua
 SellOrCook\Core.lua
 SellOrCook\RecipeData.lua
