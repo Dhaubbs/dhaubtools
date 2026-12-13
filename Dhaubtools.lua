@@ -74,8 +74,26 @@ mapButtonsCheck:SetScript("OnClick", function(self)
     DhaubtoolsDB = DhaubtoolsDB or {}
     DhaubtoolsDB.mapPortals = self:GetChecked() and true or false
 end)
+
+-- Warlock pet button (WarlockPets.lua). On by default.
+local function petButtonEnabled()
+    return DhaubtoolsDB == nil or DhaubtoolsDB.petButton ~= false
+end
+
+local petButtonCheck = CreateFrame("CheckButton", "DhaubtoolsPetButtonCheck", classPanel, "UICheckButtonTemplate")
+petButtonCheck:SetPoint("TOPLEFT", mapButtonsCheck, "BOTTOMLEFT", 0, -8)
+local petButtonLabel = classPanel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+petButtonLabel:SetPoint("LEFT", petButtonCheck, "RIGHT", 4, 0)
+petButtonLabel:SetText("Show the warlock pet button (warlock)")
+petButtonCheck:SetScript("OnClick", function(self)
+    DhaubtoolsDB = DhaubtoolsDB or {}
+    DhaubtoolsDB.petButton = self:GetChecked() and true or false
+    if ns.refreshPetButton then ns.refreshPetButton() end
+end)
+
 classPanel:SetScript("OnShow", function()
     mapButtonsCheck:SetChecked(mapButtonsEnabled())
+    petButtonCheck:SetChecked(petButtonEnabled())
 end)
 
 ns.classCategory = Settings.RegisterCanvasLayoutSubcategory(ns.category, classPanel, "Class QoL")

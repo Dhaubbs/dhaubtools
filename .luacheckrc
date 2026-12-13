@@ -22,6 +22,8 @@ read_globals = {
     "GetRealmName", "GetLocale", "GetTotemInfo", "Settings",
     "C_Container", "C_QuestLog", "C_Item", "C_Map", "C_Spell", "WorldMapFrame", "IsPlayerSpell", "IsSpellKnown", "GetItemCount", "ContainerFrameCombinedBags", "NUM_CONTAINER_FRAMES",
     "ClearCursor", "DeleteCursorItem", "UISpecialFrames",
+    "GetNumSpellTabs", "GetSpellTabInfo", "GetSpellBookItemName", "GetSpellTexture", "BOOKTYPE_SPELL",
+    "UnitCreatureFamily", "SetPortraitTexture",
 }
 
 -- Globals this addon may write to. Add SavedVariables and slash-command
