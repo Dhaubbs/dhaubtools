@@ -3,6 +3,7 @@
 ## Notes: Personal utility addon
 ## Author: Dhaubbs
 ## Version: 0.1.0
+## IconTexture: Interface\AddOns\Dhaubtools\Media\icon.tga
 ## SavedVariables: DhaubtoolsDB, SellOrCookDB
 
 Dhaubtools.lua
