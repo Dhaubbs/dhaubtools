@@ -288,14 +288,13 @@ local function addBagButton()
     local parents = { ContainerFrameCombinedBags, _G.ContainerFrame1 }
     for _, parent in ipairs(parents) do
         if parent and not parent.dhaubtoolsButton then
-            -- Parented to UIParent on DIALOG strata so it draws above the bag window's child frames.
-            local button = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
-            button:SetSize(28, 26)
+            -- Child of the bag frame so it moves with it. DIALOG strata keeps it above the frame's artwork.
+            local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+            button:SetSize(28, 28)
             button:SetFrameStrata("DIALOG")
-            -- Sit just left of the sort button, which Ellesmere UI keeps in the header row.
-            local sortButton = _G.BagItemAutoSortButton
-            if sortButton then
-                button:SetPoint("RIGHT", sortButton, "LEFT", -4, 0)
+            -- Sit just left of the close button, in the same header row.
+            if parent.CloseButton then
+                button:SetPoint("RIGHT", parent.CloseButton, "LEFT", -4, 0)
             else
                 button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -34, -5)
             end
@@ -304,6 +303,7 @@ local function addBagButton()
             button:SetScript("OnEnter", function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_LEFT")
                 GameTooltip:SetText("Bag Cleanup")
+                GameTooltip:AddLine("Attempts to delete old quest and RP items.", 1, 1, 1, true)
                 GameTooltip:Show()
             end)
             button:SetScript("OnLeave", function() GameTooltip:Hide() end)
