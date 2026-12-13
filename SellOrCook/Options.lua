@@ -3,6 +3,19 @@ local ADDON, SOC = ...
 local panel = CreateFrame("Frame", "SellOrCookOptionsPanel")
 panel.name = "Sell or Cook"
 
+-- Everything lives in a scroll child so the long page scrolls inside the frame.
+local scroll = CreateFrame("ScrollFrame", "SellOrCookOptionsScroll", panel, "UIPanelScrollFrameTemplate")
+scroll:SetPoint("TOPLEFT", 0, -4)
+scroll:SetPoint("BOTTOMRIGHT", -28, 4)
+local content = CreateFrame("Frame", nil, scroll)
+content:SetSize(580, 1)
+scroll:SetScrollChild(content)
+scroll:EnableMouseWheel(true)
+scroll:SetScript("OnMouseWheel", function(self, delta)
+    local cur, max = self:GetVerticalScroll(), self:GetVerticalScrollRange()
+    self:SetVerticalScroll(math.max(0, math.min(max, cur - delta * 30)))
+end)
+
 local y = -16
 local refreshers = {}
 
@@ -12,7 +25,7 @@ local function Refresh()
 end
 
 local function Header(text)
-    local fs = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    local fs = content:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     fs:SetPoint("TOPLEFT", 16, y)
     fs:SetText(text)
     y = y - 30
@@ -20,7 +33,7 @@ local function Header(text)
 end
 
 local function Note(text)
-    local fs = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    local fs = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     fs:SetPoint("TOPLEFT", 16, y)
     fs:SetWidth(520)
     fs:SetJustifyH("LEFT")
@@ -32,7 +45,7 @@ end
 local function Checkbox(label, key, onChange, getter, setter)
     getter = getter or function() return SOC.db[key] end
     setter = setter or function(v) SOC.db[key] = v end
-    local cb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    local cb = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
     cb:SetPoint("TOPLEFT", 12, y + 4)
     local text = cb:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     text:SetPoint("LEFT", cb, "RIGHT", 4, 1)
@@ -53,11 +66,11 @@ local function NumberBox(label, key, opts)
     local toDisplay = opts.toDisplay or function(v) return v end
     local fromDisplay = opts.fromDisplay or function(n) return n end
 
-    local fs = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    local fs = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     fs:SetPoint("TOPLEFT", 20, y - 2)
     fs:SetText(label)
 
-    local eb = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
+    local eb = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
     eb:SetSize(56, 20)
     eb:SetPoint("TOPLEFT", 330, y + 2)
     eb:SetAutoFocus(false)
@@ -86,7 +99,7 @@ local function NumberBox(label, key, opts)
 end
 
 local function Button(label, width, x, onClick)
-    local b = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    local b = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
     b:SetSize(width, 24)
     b:SetPoint("TOPLEFT", x, y)
     b:SetText(label)
@@ -95,7 +108,7 @@ local function Button(label, width, x, onClick)
 end
 
 -- ------------------------------------------------------------------ layout
-local statusFS = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+local statusFS = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 statusFS:SetPoint("TOPLEFT", 16, y)
 statusFS:SetWidth(520)
 statusFS:SetJustifyH("LEFT")
@@ -168,6 +181,7 @@ Button("Reset to defaults", 140, 164, function()
 end)
 y = y - 34
 Note("Prices come from the Sell or Cook companion app, which writes PriceData.lua. After it runs, type /reload.")
+content:SetHeight(-y + 16)
 
 panel:SetScript("OnShow", Refresh)
 SOC.OptionsRefresh = Refresh

@@ -1,6 +1,8 @@
 local ADDON, SOC = ...
 
+-- Net values carry fractions of a copper (cut and postage), and the coin API only takes whole copper.
 local function Coin(copper)
+    copper = math.floor((copper or 0) + 0.5)
     local fn = GetCoinTextureString or (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString)
     return fn and fn(copper) or (copper .. "c")
 end
