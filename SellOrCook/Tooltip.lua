@@ -123,8 +123,10 @@ local function AddLines(tooltip, itemID)
 
     -- Verdict
     if db.showVerdict then
-        local style = SOC.VerdictStyle[(SOC.Evaluate(itemID, skill))]
-        tooltip:AddDoubleLine("Verdict:", style[1], 1, 1, 1, style[2], style[3], style[4])
+        local verdict, _, conv = SOC.Evaluate(itemID, skill)
+        local style = SOC.VerdictStyle[verdict]
+        local text = (verdict == "convert") and ("Convert to " .. conv.name .. ", sell on AH") or style[1]
+        tooltip:AddDoubleLine("Verdict:", text, 1, 1, 1, style[2], style[3], style[4])
     end
 end
 

@@ -123,15 +123,69 @@ function SOC.VendorPrice(itemID)
     return sellPrice or 0
 end
 
+-- Ore/cloth -> bar/bolt conversions (Classic Era item IDs). inQty/outQty per craft.
+-- Dark Iron smelting also needs a forge (Blackrock Depths); not checked here.
+SOC.Conversions = {
+    [2770]  = { out = 2840,  name = "Copper Bar",         prof = "Mining",    skill = 1,   inQty = 1, outQty = 1 },
+    [2771]  = { out = 3576,  name = "Tin Bar",           prof = "Mining",    skill = 65,  inQty = 1, outQty = 1 },
+    [2772]  = { out = 3575,  name = "Iron Bar",          prof = "Mining",    skill = 125, inQty = 1, outQty = 1 },
+    [2775]  = { out = 2842,  name = "Silver Bar",        prof = "Mining",    skill = 75,  inQty = 1, outQty = 1 },
+    [2776]  = { out = 3577,  name = "Gold Bar",          prof = "Mining",    skill = 155, inQty = 1, outQty = 1 },
+    [3858]  = { out = 3860,  name = "Mithril Bar",       prof = "Mining",    skill = 175, inQty = 1, outQty = 1 },
+    [7911]  = { out = 6037,  name = "Truesilver Bar",    prof = "Mining",    skill = 230, inQty = 1, outQty = 1 },
+    [10620] = { out = 12359, name = "Thorium Bar",       prof = "Mining",    skill = 250, inQty = 1, outQty = 1 },
+    [11370] = { out = 11371, name = "Dark Iron Bar",     prof = "Mining",    skill = 230, inQty = 8, outQty = 1 },
+    [2589]  = { out = 2996,  name = "Bolt of Linen Cloth",    prof = "Tailoring", skill = 1,   inQty = 2, outQty = 1 },
+    [2592]  = { out = 2997,  name = "Bolt of Woolen Cloth",   prof = "Tailoring", skill = 75,  inQty = 3, outQty = 1 },
+    [4306]  = { out = 4305,  name = "Bolt of Silk Cloth",     prof = "Tailoring", skill = 125, inQty = 4, outQty = 1 },
+    [4338]  = { out = 4339,  name = "Bolt of Mageweave",      prof = "Tailoring", skill = 175, inQty = 5, outQty = 1 },
+    [14047] = { out = 14048, name = "Bolt of Runecloth",      prof = "Tailoring", skill = 250, inQty = 5, outQty = 1 },
+}
+
+-- Skill rank in a profession (nil if not learned).
+function SOC.ProfessionRank(name)
+    if GetProfessions and GetProfessionInfo then
+        local ok, rank = pcall(function()
+            local ids = { GetProfessions() }
+            for i = 1, 5 do
+                if ids[i] then
+                    local pname, _, level = GetProfessionInfo(ids[i])
+                    if pname == name then return level end
+                end
+            end
+        end)
+        if ok and rank then return rank end
+    end
+    if GetNumSkillLines and GetSkillLineInfo then
+        for i = 1, GetNumSkillLines() do
+            local pname, isHeader, _, rank = GetSkillLineInfo(i)
+            if not isHeader and pname == name then return rank end
+        end
+    end
+    return nil
+end
+
+-- Conversion for an item if the player can do it: returns conversion, net AH value per input item.
+function SOC.ConversionFor(itemID)
+    local c = SOC.Conversions[itemID]
+    if not c then return nil end
+    local out = SOCPriceData and SOCPriceData[c.out]
+    if not out then return nil end
+    local have = SOC.ProfessionRank(c.prof)
+    if not have or have < c.skill then return nil end
+    return c, out.p * (1 - SOC.db.ahCut) * c.outQty / c.inQty
+end
+
 SOC.VerdictStyle = {
     cook   = { "Keep for cooking",         0.3, 1.0, 0.3 },
     later  = { "Save for later (cooking)", 0.6, 0.9, 0.4 },
     ah     = { "Sell on AH",               1.0, 0.84, 0 },
+    convert = { "Convert and sell on AH",  1.0, 0.84, 0 },
     vendor = { "Vendor",                   0.8, 0.3, 0.3 },
 }
 
 -- The one place that decides keep / sell / vendor, used by tooltips and the mail window.
--- Returns "cook" | "later" | "ah" | "vendor", then the price record (or nil).
+-- Returns "cook" | "later" | "convert" | "ah" | "vendor", the price record (or nil), and the conversion (if convert).
 function SOC.Evaluate(itemID, skill)
     local db = SOC.db
     skill = skill or SOC.GetCookingSkill() or 0
@@ -146,6 +200,10 @@ function SOC.Evaluate(itemID, skill)
     local price = SOCPriceData and SOCPriceData[itemID]
     if keepNow then return "cook", price end
     if keepSoon then return "later", price end
-    if price and price.p * (1 - db.ahCut) >= SOC.VendorPrice(itemID) * db.ahMargin then return "ah", price end
+    local ahNet = price and price.p * (1 - db.ahCut)
+    local vendor = SOC.VendorPrice(itemID)
+    local conv, convNet = SOC.ConversionFor(itemID)
+    if conv and convNet > math.max(ahNet or 0, vendor) then return "convert", price, conv end
+    if ahNet and ahNet >= vendor * db.ahMargin then return "ah", price end
     return "vendor", price
 end
