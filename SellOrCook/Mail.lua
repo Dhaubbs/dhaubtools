@@ -434,7 +434,7 @@ end
 
 function SOC.OpenMail()
     if not (MailFrame and MailFrame:IsShown()) then
-        SOC.Print("Open a mailbox first, then use the \"Sell or Cook\" button (or /soc mail).")
+        SOC.Print("Open a mailbox first, then use the \"Sell or Cook\" button (or /dht mail).")
         return
     end
     BuildDialog()

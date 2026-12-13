@@ -27,7 +27,7 @@ read_globals = {
 -- Globals this addon may write to. Add SavedVariables and slash-command
 -- globals here as they are introduced, e.g.:
 -- globals = { "TotemAddonDB", "SLASH_TOTEM1" }
-globals = { "DhaubtoolsDB", "SLASH_DHAUBTOTEMS1", "SlashCmdList", "StaticPopupDialogs",
-    "SellOrCookDB", "SOCPriceData", "SOC", "SLASH_SOC1" }
+globals = { "DhaubtoolsDB", "SLASH_DHAUBTOOLS1", "SlashCmdList", "StaticPopupDialogs",
+    "SellOrCookDB", "SOCPriceData", "SOC" }
 
 exclude_files = { ".luarocks/", "libs/" }

@@ -20,7 +20,7 @@ local defaults = {
     mailPostage  = 30,     -- copper per mail; spread across its stacks when amortizing
     mailIgnore   = {},     -- [itemID] = true: never mail this item
     mailSkipCat  = {},     -- [subclassID] = true: never mail this category (5 cloth, 6 leather, 7 ore, 8 cooking, 9 herb)
-    skillOverride = nil,   -- for testing: /soc skill 120
+    skillOverride = nil,   -- for testing
 }
 
 SOC.defaults = defaults
@@ -127,17 +127,13 @@ function SOC.GetCookingSkill()
     return nil
 end
 
-SLASH_SOC1 = "/soc"
-SlashCmdList["SOC"] = function(msg)
+-- /dht commands for Sell or Cook, dispatched from Dhaubtools.lua
+function SOC.RunCommand(msg)
     local db = SOC.db
-    local cmd, arg = msg:match("^(%S*)%s*(.-)$")
+    local cmd, arg = msg:match("^%s*(%S*)%s*(.-)%s*$")
     cmd = cmd:lower()
     if cmd == "mail" then
         SOC.OpenMail()
-        return
-    end
-    if cmd == "" or cmd == "options" or cmd == "config" or cmd == "settings" then
-        SOC.OpenOptions()
         return
     end
     local function toggle(key, label)
@@ -174,7 +170,7 @@ SlashCmdList["SOC"] = function(msg)
         print_("Max recipe lines: " .. db.maxLines)
     elseif cmd == "id" then
         local id = tonumber(arg) or tonumber(arg:match("item:(%d+)"))
-        if not id then print_("Usage: /soc id <itemID or shift-clicked link>")
+        if not id then print_("Usage: /dht id <itemID or shift-clicked link>")
         else
             local _, typ, sub, _, _, classID, subclassID = SOC.ItemInstant(id)
             print_(("item %d \"%s\": class=%s subclass=%s (%s / %s) watched=%s cookingRecipes=%d"):format(
@@ -200,6 +196,7 @@ SlashCmdList["SOC"] = function(msg)
             print_(("Price data: %d items%s"):format(n, age and (", snapshot " .. age .. " min old") or ""))
         end
     else
-        print_("Type /soc to open the options panel. Other commands: price | cooking | skillup | verdict | scan | autoscan | recipes | lookahead <n> | lines <n> | skill <n> | id <item> | debug | status")
+        print_("Unknown command: " .. cmd .. ". Type /dht help for the list.")
     end
 end
+

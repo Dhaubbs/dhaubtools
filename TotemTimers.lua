@@ -1,7 +1,7 @@
 -- Shaman totem timers: one bar per totem element, shown only while that totem is up.
 -- Each bar drains as the totem's remaining duration runs out.
 -- Bars can be vertical (side by side) or horizontal (stacked).
--- Configure in Esc > Options > AddOns > Dhaubtools > Totem Timers (or type /dhaubtotems).
+-- Configure in Esc > Options > AddOns > Dhaubtools > Totem Timers (or type /dht totems).
 -- Unlocking the bars lets you drag them to move, or drag the corner grip to resize.
 
 local _, ns = ...
@@ -296,8 +296,7 @@ if classToken == "SHAMAN" then
         end
     end)
 
-    SLASH_DHAUBTOTEMS1 = "/dhaubtotems"
-    SlashCmdList["DHAUBTOTEMS"] = function()
+    ns.OpenTotemOptions = function()
         Settings.OpenToCategory(category:GetID())
     end
 end

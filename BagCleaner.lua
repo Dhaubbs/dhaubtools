@@ -34,7 +34,7 @@ local function isInQuestLog(questID)
     return true
 end
 
--- Returns a reason when the slot holds a leftover quest item, otherwise nil.
+-- Returns a reason and the quest ID when the slot holds a leftover quest item, otherwise nil.
 -- An item is only flagged when it names a quest that is no longer in your log.
 local function getLeftoverReason(bag, slot)
     local questInfo = C_Container.GetContainerItemQuestInfo(bag, slot)
@@ -49,9 +49,9 @@ local function getLeftoverReason(bag, slot)
         return nil
     end
     if C_QuestLog.IsQuestFlaggedCompleted(questID) then
-        return "quest turned in"
+        return "quest turned in", questID
     end
-    return "no active quest"
+    return "no active quest", questID
 end
 
 local function scanBags()
@@ -248,6 +248,26 @@ local function openCleanupWindow()
     scanBags()
     updateList()
     cleanupFrame:Show()
+end
+
+-- Tooltip note on flagged bag items: names the quest that makes the item leftover.
+local function questTitle(questID)
+    return C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(questID) or ("quest " .. questID)
+end
+
+hooksecurefunc(GameTooltip, "SetBagItem", function(tooltip, bag, slot)
+    if bag < 0 or bag > BAG_COUNT then return end
+    local reason, questID = getLeftoverReason(bag, slot)
+    if not reason then return end
+    local detail = reason == "quest turned in" and "was turned in" or "is not in your log"
+    tooltip:AddLine(("Leftover: quest \"%s\" %s."):format(questTitle(questID), detail), 1, 0.5, 0.25, true)
+    tooltip:Show()
+end)
+
+-- Number of leftover items in the bags, used by the login summary.
+ns.CountLeftoverItems = function()
+    refresh()
+    return #leftover
 end
 
 -- Events that can change which bag slots hold leftover quest items
