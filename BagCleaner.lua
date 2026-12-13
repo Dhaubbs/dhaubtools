@@ -286,6 +286,18 @@ end
 -- Each one that exists gets a button, so it shows whichever layout the bags are using.
 local bagWindowNames = { "EUI_MainBagFrame", "ContainerFrameCombinedBags", "ContainerFrame1" }
 
+-- Puts the button left of Ellesmere's junk, show bags and sort icons, which sit 99 px left of the search box.
+-- Returns false until Ellesmere's search box exists.
+local function anchorToSearchBox(window, button)
+    local searchBox = _G.EUI_BagSearchBox
+    if window ~= _G.EUI_MainBagFrame or not searchBox then
+        return false
+    end
+    button:ClearAllPoints()
+    button:SetPoint("RIGHT", searchBox, "LEFT", -99, 0)
+    return true
+end
+
 local function addBagButton()
     for _, name in ipairs(bagWindowNames) do
         local window = _G[name]
@@ -296,15 +308,16 @@ local function addBagButton()
             local button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
             button:SetSize(28, 28)
             button:SetFrameStrata("DIALOG")
-            -- Sit left of Ellesmere's junk, show bags and sort icons, in the same header row.
-            local searchBox = _G.EUI_BagSearchBox
+            -- Sit in the same header row, left of Ellesmere's icons when its search box exists.
             local close = window.CloseButton or host.CloseButton
-            if window == _G.EUI_MainBagFrame and searchBox then
-                button:SetPoint("RIGHT", searchBox, "LEFT", -99, 0)
-            elseif close then
-                button:SetPoint("RIGHT", close, "LEFT", -4, 0)
-            else
-                button:SetPoint("TOPRIGHT", host, "TOPRIGHT", -34, -5)
+            if not anchorToSearchBox(window, button) then
+                -- The visibility sync below moves the button once Ellesmere's search box exists.
+                button.awaitingSearchBox = window == _G.EUI_MainBagFrame
+                if close then
+                    button:SetPoint("RIGHT", close, "LEFT", -4, 0)
+                else
+                    button:SetPoint("TOPRIGHT", host, "TOPRIGHT", -34, -5)
+                end
             end
             addQuestCleanupIcon(button)
             button:SetScript("OnClick", openCleanupWindow)
@@ -327,6 +340,9 @@ visibilitySync:SetScript("OnUpdate", function()
     for _, name in ipairs(bagWindowNames) do
         local window = _G[name]
         local button = window and window.dhaubtoolsButton
+        if button and button.awaitingSearchBox and anchorToSearchBox(window, button) then
+            button.awaitingSearchBox = nil
+        end
         if button and button:IsShown() ~= window:IsShown() then
             button:SetShown(window:IsShown())
         end
