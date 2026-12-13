@@ -16,6 +16,11 @@ landingText:SetText("Pick a module from the list on the left.")
 ns.category = Settings.RegisterCanvasLayoutCategory(landing, "Dhaubtools")
 Settings.RegisterAddOnCategory(ns.category)
 
+SLASH_DHAUBTOOLS1 = "/dht"
+SlashCmdList["DHAUBTOOLS"] = function()
+    Settings.OpenToCategory(ns.category:GetID())
+end
+
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 
