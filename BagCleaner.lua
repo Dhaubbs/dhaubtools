@@ -1,8 +1,8 @@
--- Bag cleanup: highlights leftover quest items in your bags and lets you destroy them.
+-- Quest Item Removal: highlights leftover quest items in your bags and lets you destroy them.
 -- A quest item is leftover when no active quest needs it (quests already turned in,
 -- or RP/junk quest items with no quest left). Destroying always asks for confirmation
 -- first, and the slot is re-checked before anything is deleted.
--- Configure in Esc > Options > AddOns > Dhaubtools > Bag Cleanup.
+-- Configure in Esc > Options > AddOns > Dhaubtools > Quest Item Removal.
 
 local addonName, ns = ...
 
@@ -176,7 +176,7 @@ local function createCleanupFrame()
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
     frame:Hide()
     table.insert(UISpecialFrames, "DhaubtoolsCleanupFrame") -- Esc closes it
-    frame.TitleText:SetText("Dhaubtools: Bag Cleanup")
+    frame.TitleText:SetText("Dhaubtools: Quest Item Removal")
 
     frame.summary = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     frame.summary:SetPoint("TOPLEFT", 16, -34)
@@ -302,7 +302,7 @@ local function addBagButton()
             button:SetScript("OnClick", openCleanupWindow)
             button:SetScript("OnEnter", function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-                GameTooltip:SetText("Bag Cleanup")
+                GameTooltip:SetText("Quest Item Removal")
                 GameTooltip:AddLine("Attempts to delete old quest and RP items.", 1, 1, 1, true)
                 GameTooltip:Show()
             end)
@@ -351,12 +351,12 @@ loader:SetScript("OnEvent", function(self, event, loadedName)
     end
 end)
 
--- Options page: Esc > Options > AddOns > Dhaubtools > Bag Cleanup
+-- Options page: Esc > Options > AddOns > Dhaubtools > Quest Item Removal
 local panel = CreateFrame("Frame")
 
 local heading = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 heading:SetPoint("TOPLEFT", 16, -16)
-heading:SetText("Bag Cleanup")
+heading:SetText("Quest Item Removal")
 
 local description = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 description:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -12)
@@ -381,11 +381,11 @@ end)
 local openButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 openButton:SetPoint("TOPLEFT", 16, -130)
 openButton:SetSize(200, 22)
-openButton:SetText("Open cleanup list")
+openButton:SetText("Open Quest Item Removal")
 openButton:SetScript("OnClick", openCleanupWindow)
 
 panel:SetScript("OnShow", function()
     highlightCheck:SetChecked(highlightEnabled)
 end)
 
-Settings.RegisterCanvasLayoutSubcategory(ns.category, panel, "Bag Cleanup")
+Settings.RegisterCanvasLayoutSubcategory(ns.category, panel, "Quest Item Removal")
