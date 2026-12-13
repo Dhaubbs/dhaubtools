@@ -263,7 +263,24 @@ for _, eventName in ipairs({
 end
 events:SetScript("OnEvent", refresh)
 
--- Adds a Cleanup button to the backpack window, next to its close button.
+-- Draws a gold quest exclamation mark with a red X through it, from vector textures.
+local function addQuestCleanupIcon(button)
+    local function bar(width, height, r, g, b, x, y, rotation)
+        local texture = button:CreateTexture(nil, "OVERLAY")
+        texture:SetColorTexture(r, g, b)
+        texture:SetSize(width, height)
+        texture:SetPoint("CENTER", button, "CENTER", x, y)
+        if rotation then
+            texture:SetRotation(math.rad(rotation))
+        end
+    end
+    bar(3, 10, 1, 0.82, 0, 0, 2)                  -- exclamation stem
+    bar(3, 3, 1, 0.82, 0, 0, -7)                  -- exclamation dot
+    bar(2.5, 20, 0.9, 0.15, 0.15, 0, 0, 45)       -- X
+    bar(2.5, 20, 0.9, 0.15, 0.15, 0, 0, -45)
+end
+
+-- Adds a Cleanup button to the bag window's header row.
 -- Bag frames may be created after login, so this also runs whenever the bags open.
 -- Both the combined and the separate backpack frames get one, so it shows
 -- whichever layout the bags are using.
@@ -273,11 +290,23 @@ local function addBagButton()
         if parent and not parent.dhaubtoolsButton then
             -- Parented to UIParent on DIALOG strata so it draws above the bag window's child frames.
             local button = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
-            button:SetSize(80, 22)
+            button:SetSize(28, 26)
             button:SetFrameStrata("DIALOG")
-            button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -34, -5)
-            button:SetText("Cleanup")
+            -- Sit just left of the sort button, which Ellesmere UI keeps in the header row.
+            local sortButton = _G.BagItemAutoSortButton
+            if sortButton then
+                button:SetPoint("RIGHT", sortButton, "LEFT", -4, 0)
+            else
+                button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -34, -5)
+            end
+            addQuestCleanupIcon(button)
             button:SetScript("OnClick", openCleanupWindow)
+            button:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+                GameTooltip:SetText("Bag Cleanup")
+                GameTooltip:Show()
+            end)
+            button:SetScript("OnLeave", function() GameTooltip:Hide() end)
             parent.dhaubtoolsButton = button
         end
     end
