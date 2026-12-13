@@ -296,9 +296,12 @@ local function addBagButton()
             local button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
             button:SetSize(28, 28)
             button:SetFrameStrata("DIALOG")
-            -- Sit just left of the close button, in the same header row.
+            -- Sit left of Ellesmere's junk, show bags and sort icons, in the same header row.
+            local searchBox = _G.EUI_BagSearchBox
             local close = window.CloseButton or host.CloseButton
-            if close then
+            if window == _G.EUI_MainBagFrame and searchBox then
+                button:SetPoint("RIGHT", searchBox, "LEFT", -99, 0)
+            elseif close then
                 button:SetPoint("RIGHT", close, "LEFT", -4, 0)
             else
                 button:SetPoint("TOPRIGHT", host, "TOPRIGHT", -34, -5)
