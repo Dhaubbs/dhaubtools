@@ -9,7 +9,7 @@ ignore = { "211/_.*", "212/_.*", "213/_.*" }
 -- Globals the WoW client provides
 read_globals = {
     -- Frames and UI
-    "CreateFrame", "UIParent", "GameTooltip", "StaticPopup_Show", "hooksecurefunc",
+    "CreateFrame", "UIParent", "GameTooltip", "StaticPopup_Show", "StaticPopup_FindVisible", "hooksecurefunc",
     "UIErrorsFrame", "DEFAULT_CHAT_FRAME", "ChatFrame1",
     -- Events and timers
     "C_Timer", "GetTime", "time", "date",

@@ -13,6 +13,36 @@ landingText:SetWidth(520)
 landingText:SetJustifyH("LEFT")
 landingText:SetText("Pick a module from the list on the left.")
 
+-- Auto-fill DELETE: Blizzard's delete confirmation asks you to type DELETE for good items.
+-- On by default; the checkbox below turns it off.
+local function autoDeleteEnabled()
+    return DhaubtoolsDB == nil or DhaubtoolsDB.autoDelete ~= false
+end
+
+hooksecurefunc("StaticPopup_Show", function(which)
+    if type(which) ~= "string" or not which:find("^DELETE_") or not autoDeleteEnabled() then
+        return
+    end
+    local dialog = StaticPopup_FindVisible(which)
+    local box = dialog and dialog.editBox
+    if box and box:IsShown() then
+        box:SetText("DELETE")
+    end
+end)
+
+local autoDeleteCheck = CreateFrame("CheckButton", "DhaubtoolsAutoDeleteCheck", landing, "UICheckButtonTemplate")
+autoDeleteCheck:SetPoint("TOPLEFT", landingText, "BOTTOMLEFT", -4, -20)
+local autoDeleteLabel = landing:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+autoDeleteLabel:SetPoint("LEFT", autoDeleteCheck, "RIGHT", 4, 0)
+autoDeleteLabel:SetText("Fill in DELETE automatically when destroying an item")
+autoDeleteCheck:SetScript("OnClick", function(self)
+    DhaubtoolsDB = DhaubtoolsDB or {}
+    DhaubtoolsDB.autoDelete = self:GetChecked() and true or false
+end)
+landing:SetScript("OnShow", function()
+    autoDeleteCheck:SetChecked(autoDeleteEnabled())
+end)
+
 ns.category = Settings.RegisterCanvasLayoutCategory(landing, "Dhaubtools")
 Settings.RegisterAddOnCategory(ns.category)
 
