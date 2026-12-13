@@ -282,21 +282,26 @@ end
 
 -- Adds a Cleanup button to the bag window's header row.
 -- Bag frames may be created after login, so this also runs whenever the bags open.
--- Both the combined and the separate backpack frames get one, so it shows
--- whichever layout the bags are using.
+-- Ellesmere's bag window, the combined bag frame, and the separate backpack frame.
+-- Each one that exists gets a button, so it shows whichever layout the bags are using.
+local bagWindowNames = { "EUI_MainBagFrame", "ContainerFrameCombinedBags", "ContainerFrame1" }
+
 local function addBagButton()
-    local parents = { ContainerFrameCombinedBags, _G.ContainerFrame1 }
-    for _, parent in ipairs(parents) do
-        if parent and not parent.dhaubtoolsButton then
-            -- Child of the bag frame so it moves with it. DIALOG strata keeps it above the frame's artwork.
-            local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    for _, name in ipairs(bagWindowNames) do
+        local window = _G[name]
+        if window and not window.dhaubtoolsButton then
+            -- Ellesmere keeps its header row in window.Header. Blizzard frames have no Header, so use the window itself.
+            local host = window.Header or window
+            -- Child of the header so it moves with the bag frame. DIALOG strata keeps it above the frame's artwork.
+            local button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
             button:SetSize(28, 28)
             button:SetFrameStrata("DIALOG")
             -- Sit just left of the close button, in the same header row.
-            if parent.CloseButton then
-                button:SetPoint("RIGHT", parent.CloseButton, "LEFT", -4, 0)
+            local close = window.CloseButton or host.CloseButton
+            if close then
+                button:SetPoint("RIGHT", close, "LEFT", -4, 0)
             else
-                button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -34, -5)
+                button:SetPoint("TOPRIGHT", host, "TOPRIGHT", -34, -5)
             end
             addQuestCleanupIcon(button)
             button:SetScript("OnClick", openCleanupWindow)
@@ -307,7 +312,7 @@ local function addBagButton()
                 GameTooltip:Show()
             end)
             button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-            parent.dhaubtoolsButton = button
+            window.dhaubtoolsButton = button
         end
     end
 end
@@ -316,10 +321,11 @@ end
 -- Show/hide hooks missed some bag-open paths (e.g. with Ellesmere UI), so check every frame.
 local visibilitySync = CreateFrame("Frame")
 visibilitySync:SetScript("OnUpdate", function()
-    for _, parent in ipairs({ ContainerFrameCombinedBags, _G.ContainerFrame1 }) do
-        local button = parent and parent.dhaubtoolsButton
-        if button and button:IsShown() ~= parent:IsShown() then
-            button:SetShown(parent:IsShown())
+    for _, name in ipairs(bagWindowNames) do
+        local window = _G[name]
+        local button = window and window.dhaubtoolsButton
+        if button and button:IsShown() ~= window:IsShown() then
+            button:SetShown(window:IsShown())
         end
     end
 end)
