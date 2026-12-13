@@ -90,8 +90,10 @@ local function eachItemButton(callback)
     end
     for _, containerFrame in ipairs(containers) do
         if containerFrame.EnumerateValidItems then
-            for _index, button in containerFrame:EnumerateValidItems() do
-                callback(button)
+            for button in containerFrame:EnumerateValidItems() do
+                if button then
+                    callback(button)
+                end
             end
         end
     end
