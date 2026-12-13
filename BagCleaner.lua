@@ -283,12 +283,17 @@ end
 
 local buttonLoader = CreateFrame("Frame")
 buttonLoader:RegisterEvent("PLAYER_LOGIN")
+buttonLoader:RegisterEvent("PLAYER_ENTERING_WORLD")
 buttonLoader:SetScript("OnEvent", addBagButton)
 
--- Bag open functions create the frames on first use, so try again after each one
-for _, openFunction in ipairs({ "OpenAllBags", "ToggleAllBags", "OpenBackpack", "ToggleBackpack", "OpenBag" }) do
-    if type(_G[openFunction]) == "function" then
-        hooksecurefunc(openFunction, addBagButton)
+-- Bag frames are created the first time they open, and client versions use different
+-- function names for that. Hook whichever of these exist and skip the rest.
+for _, functionName in ipairs({
+    "OpenAllBags", "ToggleAllBags", "OpenBackpack", "ToggleBackpack", "OpenBag", "ToggleBag",
+    "ContainerFrame_GenerateFrame",
+}) do
+    if type(_G[functionName]) == "function" then
+        hooksecurefunc(functionName, addBagButton)
     end
 end
 
