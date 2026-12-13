@@ -24,6 +24,7 @@ read_globals = {
     "ClearCursor", "DeleteCursorItem", "UISpecialFrames",
     "GetNumSpellTabs", "GetSpellTabInfo", "GetSpellBookItemName", "GetSpellTexture", "BOOKTYPE_SPELL",
     "UnitCreatureFamily", "SetPortraitTexture",
+    "IsInInstance", "UnitIsVisible", "UnitIsConnected", "UnitIsDeadOrGhost", "UnitPosition", "RAID_CLASS_COLORS", "C_IncomingSummon",
 }
 
 -- Globals this addon may write to. Add SavedVariables and slash-command

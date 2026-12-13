@@ -91,9 +91,26 @@ petButtonCheck:SetScript("OnClick", function(self)
     if ns.refreshPetButton then ns.refreshPetButton() end
 end)
 
+-- Summoning helper (SummonHelper.lua). On by default.
+local function summonHelperEnabled()
+    return DhaubtoolsDB == nil or DhaubtoolsDB.summonHelper ~= false
+end
+
+local summonHelperCheck = CreateFrame("CheckButton", "DhaubtoolsSummonHelperCheck", classPanel, "UICheckButtonTemplate")
+summonHelperCheck:SetPoint("TOPLEFT", petButtonCheck, "BOTTOMLEFT", 0, -8)
+local summonHelperLabel = classPanel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+summonHelperLabel:SetPoint("LEFT", summonHelperCheck, "RIGHT", 4, 0)
+summonHelperLabel:SetText("Show the summoning helper in dungeons (warlock)")
+summonHelperCheck:SetScript("OnClick", function(self)
+    DhaubtoolsDB = DhaubtoolsDB or {}
+    DhaubtoolsDB.summonHelper = self:GetChecked() and true or false
+    if ns.refreshSummonHelper then ns.refreshSummonHelper() end
+end)
+
 classPanel:SetScript("OnShow", function()
     mapButtonsCheck:SetChecked(mapButtonsEnabled())
     petButtonCheck:SetChecked(petButtonEnabled())
+    summonHelperCheck:SetChecked(summonHelperEnabled())
 end)
 
 ns.classCategory = Settings.RegisterCanvasLayoutSubcategory(ns.category, classPanel, "Class QoL")
