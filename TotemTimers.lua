@@ -260,7 +260,7 @@ if classToken == "SHAMAN" then
     end
     panel:SetScript("OnShow", refreshOptions)
 
-    local category = Settings.RegisterCanvasLayoutSubcategory(ns.category, panel, "Totem Timers")
+    local category = Settings.RegisterCanvasLayoutSubcategory(ns.classCategory, panel, "Totem Timers")
 
     local updater = CreateFrame("Frame")
     updater:SetScript("OnUpdate", function()

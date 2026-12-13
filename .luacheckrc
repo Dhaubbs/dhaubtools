@@ -20,7 +20,7 @@ read_globals = {
     "UnitName", "UnitClass", "UnitLevel", "UnitExists", "UnitGUID", "UnitHealth",
     "UnitHealthMax", "UnitAffectingCombat", "InCombatLockdown", "IsInGroup", "IsInRaid",
     "GetRealmName", "GetLocale", "GetTotemInfo", "Settings",
-    "C_Container", "C_QuestLog", "C_Item", "ContainerFrameCombinedBags", "NUM_CONTAINER_FRAMES",
+    "C_Container", "C_QuestLog", "C_Item", "C_Map", "C_Spell", "WorldMapFrame", "IsPlayerSpell", "IsSpellKnown", "GetItemCount", "ContainerFrameCombinedBags", "NUM_CONTAINER_FRAMES",
     "ClearCursor", "DeleteCursorItem", "UISpecialFrames",
 }
 

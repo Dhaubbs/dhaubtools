@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- Root options page: Esc > Options > AddOns > Dhaubtools.
--- Each module adds its own subcategory under ns.category.
+-- Each module adds its own subcategory under ns.category, or under ns.classCategory for class options.
 local landing = CreateFrame("Frame")
 local landingTitle = landing:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 landingTitle:SetPoint("TOPLEFT", 16, -16)
@@ -30,6 +30,7 @@ hooksecurefunc("StaticPopup_Show", function(which)
     end
 end)
 
+
 local autoDeleteCheck = CreateFrame("CheckButton", "DhaubtoolsAutoDeleteCheck", landing, "UICheckButtonTemplate")
 autoDeleteCheck:SetPoint("TOPLEFT", landingText, "BOTTOMLEFT", -4, -20)
 local autoDeleteLabel = landing:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -39,12 +40,45 @@ autoDeleteCheck:SetScript("OnClick", function(self)
     DhaubtoolsDB = DhaubtoolsDB or {}
     DhaubtoolsDB.autoDelete = self:GetChecked() and true or false
 end)
+
 landing:SetScript("OnShow", function()
     autoDeleteCheck:SetChecked(autoDeleteEnabled())
 end)
 
 ns.category = Settings.RegisterCanvasLayoutCategory(landing, "Dhaubtools")
 Settings.RegisterAddOnCategory(ns.category)
+
+-- Class QoL: class-specific options. Each class module adds its page under ns.classCategory.
+local classPanel = CreateFrame("Frame")
+local classTitle = classPanel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+classTitle:SetPoint("TOPLEFT", 16, -16)
+classTitle:SetText("Class QoL")
+
+local classText = classPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+classText:SetPoint("TOPLEFT", classTitle, "BOTTOMLEFT", 0, -12)
+classText:SetWidth(520)
+classText:SetJustifyH("LEFT")
+classText:SetText("Options for specific classes. Only the options for your class do anything.")
+
+-- Mage world-map Teleport/Portal buttons (WorldMapPortals.lua). On by default.
+local function mapButtonsEnabled()
+    return DhaubtoolsDB == nil or DhaubtoolsDB.mapPortals ~= false
+end
+
+local mapButtonsCheck = CreateFrame("CheckButton", "DhaubtoolsMapButtonsCheck", classPanel, "UICheckButtonTemplate")
+mapButtonsCheck:SetPoint("TOPLEFT", classText, "BOTTOMLEFT", -4, -20)
+local mapButtonsLabel = classPanel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+mapButtonsLabel:SetPoint("LEFT", mapButtonsCheck, "RIGHT", 4, 0)
+mapButtonsLabel:SetText("Show Teleport and Portal buttons on the world map (mage)")
+mapButtonsCheck:SetScript("OnClick", function(self)
+    DhaubtoolsDB = DhaubtoolsDB or {}
+    DhaubtoolsDB.mapPortals = self:GetChecked() and true or false
+end)
+classPanel:SetScript("OnShow", function()
+    mapButtonsCheck:SetChecked(mapButtonsEnabled())
+end)
+
+ns.classCategory = Settings.RegisterCanvasLayoutSubcategory(ns.category, classPanel, "Class QoL")
 
 local function printHelp()
     print("|cff33ff99Dhaubtools|r commands:")

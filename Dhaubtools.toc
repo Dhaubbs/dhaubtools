@@ -9,6 +9,7 @@
 Dhaubtools.lua
 TotemTimers.lua
 BagCleaner.lua
+WorldMapPortals.lua
 SellOrCook\Core.lua
 SellOrCook\RecipeData.lua
 SellOrCook\Recipes.lua
