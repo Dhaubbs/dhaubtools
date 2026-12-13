@@ -273,6 +273,7 @@ local function addBagButton()
         if parent and not parent.dhaubtoolsButton then
             local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
             button:SetSize(80, 22)
+            button:SetFrameLevel(parent:GetFrameLevel() + 50) -- draw above the bag window's own child frames
             button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -34, -5)
             button:SetText("Cleanup")
             button:SetScript("OnClick", openCleanupWindow)
