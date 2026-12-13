@@ -263,8 +263,22 @@ for _, eventName in ipairs({
 end
 events:SetScript("OnEvent", refresh)
 
--- Draws a gold quest exclamation mark with a red X through it, from vector textures.
+-- Draws a round gold-ringed button with a gold quest exclamation mark and a red X, from vector textures.
 local function addQuestCleanupIcon(button)
+    -- Circular discs: a texture clipped by the round alpha mask Blizzard uses for portraits.
+    local function disc(size, r, g, b, a)
+        local texture = button:CreateTexture(nil, "BACKGROUND")
+        texture:SetColorTexture(r, g, b, a)
+        texture:SetSize(size, size)
+        texture:SetPoint("CENTER")
+        local mask = button:CreateMaskTexture()
+        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(texture)
+        texture:AddMaskTexture(mask)
+    end
+    disc(24, 1, 0.82, 0, 1)                       -- gold ring
+    disc(22, 0.05, 0.05, 0.05, 0.9)               -- dark centre
+
     local function bar(width, height, r, g, b, x, y, rotation)
         local texture = button:CreateTexture(nil, "OVERLAY")
         texture:SetColorTexture(r, g, b)
@@ -274,10 +288,10 @@ local function addQuestCleanupIcon(button)
             texture:SetRotation(math.rad(rotation))
         end
     end
-    bar(3, 10, 1, 0.82, 0, 0, 2)                  -- exclamation stem
-    bar(3, 3, 1, 0.82, 0, 0, -7)                  -- exclamation dot
-    bar(2.5, 20, 0.9, 0.15, 0.15, 0, 0, 45)       -- X
-    bar(2.5, 20, 0.9, 0.15, 0.15, 0, 0, -45)
+    bar(3, 9, 1, 0.82, 0, 0, 2)                   -- exclamation stem
+    bar(3, 3, 1, 0.82, 0, 0, -6)                  -- exclamation dot
+    bar(2.5, 16, 0.9, 0.15, 0.15, 0, 0, 45)       -- X
+    bar(2.5, 16, 0.9, 0.15, 0.15, 0, 0, -45)
 end
 
 -- Adds a Cleanup button to the bag window's header row.
@@ -305,8 +319,9 @@ local function addBagButton()
             -- Ellesmere keeps its header row in window.Header. Blizzard frames have no Header, so use the window itself.
             local host = window.Header or window
             -- Child of the header so it moves with the bag frame. DIALOG strata keeps it above the frame's artwork.
-            local button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
-            button:SetSize(28, 28)
+            -- Plain button, no square template: the icon is a circle, like Ellesmere's header icons.
+            local button = CreateFrame("Button", nil, host)
+            button:SetSize(24, 24)
             button:SetFrameStrata("DIALOG")
             -- Sit in the same header row, left of Ellesmere's icons when its search box exists.
             local close = window.CloseButton or host.CloseButton
