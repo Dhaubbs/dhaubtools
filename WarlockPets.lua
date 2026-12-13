@@ -113,8 +113,8 @@ local function CreateSlot(family)
     b.family = family
     b.spell = "Summon " .. family
     b.known = false
-    b:SetAttribute("type", "spell")
-    b:SetAttribute("spell", b.spell)
+    b:SetAttribute("type", "macro")
+    b:SetAttribute("macrotext", "/cast " .. b.spell)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -128,11 +128,6 @@ local function CreateSlot(family)
     b:SetScript("OnLeave", function()
         GameTooltip:Hide()
         HoverLeave()
-    end)
-    -- TEMP debug: confirm the click reaches the slot and which spell it uses. Remove after diagnosis.
-    b:HookScript("OnClick", function()
-        print("|cff33ff99DHT pet click|r " .. b.spell .. " known=" .. tostring(b.known)
-            .. " spellInfo=" .. tostring(C_Spell.GetSpellInfo(b.spell) ~= nil))
     end)
     b:Hide()
     return b
