@@ -142,12 +142,26 @@ SOC.Conversions = {
     [14047] = { out = 14048, name = "Bolt of Runecloth",      prof = "Tailoring", skill = 250, inQty = 5, outQty = 1 },
 }
 
+-- Professions recorded per toon (Classic names; the same names the Profession API returns).
+SOC.ProfessionNames = { "Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid",
+    "Fishing", "Herbalism", "Leatherworking", "Mining", "Skinning", "Tailoring" }
+
+-- Professions that conversions need a crafter for, sorted.
+function SOC.ConvertProfessions()
+    local seen, list = {}, {}
+    for _, c in pairs(SOC.Conversions) do
+        if not seen[c.prof] then seen[c.prof] = true; list[#list + 1] = c.prof end
+    end
+    table.sort(list)
+    return list
+end
+
 -- Skill rank in a profession (nil if not learned).
 function SOC.ProfessionRank(name)
     if GetProfessions and GetProfessionInfo then
         local ok, rank = pcall(function()
             local ids = { GetProfessions() }
-            for i = 1, 5 do
+            for i = 1, 6 do
                 if ids[i] then
                     local pname, _, level = GetProfessionInfo(ids[i])
                     if pname == name then return level end
@@ -165,26 +179,68 @@ function SOC.ProfessionRank(name)
     return nil
 end
 
--- Postage share per item: one mail carries up to MAX_ATTACH stacks, so a full mail is split across them.
-function SOC.PostagePerItem(itemID)
+-- Items of this id in your bags (the batch size the mail model uses by default).
+function SOC.BagCount(itemID)
+    return (GetItemCount and GetItemCount(itemID)) or 0
+end
+
+-- Postage per item when mailing qty of it: one mail holds up to MAX_ATTACH stacks, so a small
+-- batch pays a full mail for few items, while a full mail is spread across all of them.
+function SOC.PostagePerItem(itemID, qty)
     local postage = SOC.db.mailPostage or 0
     if postage <= 0 then return 0 end
     local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     local maxStack = select(8, getInfo(itemID)) or 1
-    return postage / (ATTACHMENTS_MAX_SEND or 12) / maxStack
+    qty = math.max(qty or SOC.BagCount(itemID), 1)
+    local perMail = (ATTACHMENTS_MAX_SEND or 12) * maxStack
+    return postage * math.ceil(qty / perMail) / qty
+end
+
+-- Toons that have this profession recorded, sorted by name.
+function SOC.ToonsWith(prof)
+    local list = {}
+    for key, t in pairs(SOC.db.toons or {}) do
+        if t.profs and t.profs[prof] then list[#list + 1] = key end
+    end
+    table.sort(list)
+    return list
+end
+
+-- The toon ("Name-Realm") assigned to craft this profession's conversions, or nil.
+function SOC.CrafterFor(prof)
+    return SOC.db.mailCrafters[prof]
+end
+
+-- Advance the crafter for a profession through its toons with that profession, then none.
+function SOC.CycleCrafter(prof)
+    local m = SOC.db.mailCrafters
+    local cur = m[prof]
+    local choices = SOC.ToonsWith(prof)
+    if cur then
+        local found = false
+        for _, k in ipairs(choices) do if k == cur then found = true end end
+        if not found then choices[#choices + 1] = cur end
+    end
+    local idx = 0
+    for i, k in ipairs(choices) do if k == cur then idx = i end end
+    idx = idx + 1
+    if idx > #choices then idx = 0 end
+    m[prof] = idx > 0 and choices[idx] or nil
 end
 
 -- Conversion for an item: returns conversion, net AH value per input item after the AH cut and mailing
 -- (input mailed to the crafter, output mailed back to the alt), and the converted item's price record.
+-- qty is how many of the input are mailed together; it defaults to your bag count.
 -- The crafter does the work, so the current character's profession is not checked here.
-function SOC.ConversionFor(itemID)
+function SOC.ConversionFor(itemID, qty)
     local c = SOC.Conversions[itemID]
     if not c then return nil end
     local out = SOCPriceData and SOCPriceData[c.out]
     if not out then return nil end
+    qty = qty or SOC.BagCount(itemID)
     local perOut = c.outQty / c.inQty
     local net = out.p * (1 - SOC.db.ahCut) * perOut
-        - SOC.PostagePerItem(itemID) - SOC.PostagePerItem(c.out) * perOut
+        - SOC.PostagePerItem(itemID, qty) - SOC.PostagePerItem(c.out, qty * perOut) * perOut
     return c, net, out
 end
 
@@ -198,9 +254,10 @@ SOC.VerdictStyle = {
 
 -- The one place that decides keep / sell / vendor, used by tooltips and the mail window.
 -- Returns "cook" | "later" | "convert" | "ah" | "vendor", the price record (or nil), and the conversion (if convert).
-function SOC.Evaluate(itemID, skill)
+function SOC.Evaluate(itemID, skill, qty)
     local db = SOC.db
     skill = skill or SOC.GetCookingSkill() or 0
+    qty = qty or SOC.BagCount(itemID)
     local keepNow, keepSoon = false, false
     for _, use in ipairs(SOC.GetUses(itemID) or {}) do
         local rec = use.recipe
@@ -212,10 +269,13 @@ function SOC.Evaluate(itemID, skill)
     local price = SOCPriceData and SOCPriceData[itemID]
     if keepNow then return "cook", price end
     if keepSoon then return "later", price end
-    local ahNet = price and (price.p * (1 - db.ahCut) - SOC.PostagePerItem(itemID))
+    local ahNet = price and (price.p * (1 - db.ahCut) - SOC.PostagePerItem(itemID, qty))
     local vendor = SOC.VendorPrice(itemID)
-    local conv, convNet = SOC.ConversionFor(itemID)
-    if conv and convNet > math.max(ahNet or 0, vendor) then return "convert", price, conv end
+    local conv, convNet = SOC.ConversionFor(itemID, qty)
+    -- convert needs a toon assigned to that profession, otherwise there is nowhere to mail the input
+    if conv and SOC.CrafterFor(conv.prof) and convNet > math.max(ahNet or 0, vendor) then
+        return "convert", price, conv
+    end
     if ahNet and ahNet >= vendor * db.ahMargin then return "ah", price end
     return "vendor", price
 end

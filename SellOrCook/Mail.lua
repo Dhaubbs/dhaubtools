@@ -63,9 +63,14 @@ local function Collect(mode)
             if itemID and not info.isBound and not info.isLocked and SOC.IsWatched(itemID) then
                 local verdict, price = SOC.Evaluate(itemID)
                 local cat = Category(itemID)
-                local unit
+                local unit, prof
                 if mode == "convert" then
-                    if verdict == "convert" then unit = select(2, SOC.ConversionFor(itemID)) end
+                    if verdict == "convert" then
+                        local conv, net = SOC.ConversionFor(itemID)
+                        local to = conv and SOC.CrafterFor(conv.prof)
+                        -- the crafter is this toon: the input is already where it needs to be
+                        if to and to:lower() ~= SOC.SelfKey():lower() then unit, prof = net, conv.prof end
+                    end
                 elseif verdict == "ah" and price then
                     unit = price.p
                 end
@@ -73,7 +78,7 @@ local function Collect(mode)
                     local e = byItem[itemID]
                     if not e then
                         e = { itemID = itemID, name = SOC.ItemName(itemID) or ("item " .. itemID),
-                              icon = info.iconFileID, count = 0, slots = {}, unit = unit }
+                              icon = info.iconFileID, count = 0, slots = {}, unit = unit, prof = prof }
                         byItem[itemID] = e
                         list[#list + 1] = e
                     end
@@ -99,13 +104,10 @@ local rows, entries = {}, {}
 local job   -- the mailing in progress, or nil
 local Rebuild, SetMode
 
-local function RecipientKey()
-    return mode == "convert" and "mailCrafter" or "mailRecipient"
-end
-
+-- Only "Sell on AH" has a typed recipient. Convert mails go to each profession's crafter.
 local function SaveRecipient()
-    if recipientBox and SOC.db then
-        SOC.db[RecipientKey()] = strtrim(recipientBox:GetText() or "")
+    if recipientBox and SOC.db and mode == "ah" then
+        SOC.db.mailRecipient = strtrim(recipientBox:GetText() or "")
     end
 end
 
@@ -189,8 +191,9 @@ function SetMode(m)
         tabAh:LockHighlight(); tabCraft:UnlockHighlight()
     end
     titleFS:SetText(convert and "Sell or Cook: convert" or "Sell or Cook: sell on AH")
-    recipientLbl:SetText(convert and "Crafter:" or "Send to:")
-    recipientBox:SetText(SOC.db[RecipientKey()] or "")
+    recipientLbl:SetShown(not convert)
+    recipientBox:SetShown(not convert)
+    if not convert then recipientBox:SetText(SOC.db.mailRecipient or "") end
     listLbl:SetText(convert and "Items to convert (uncheck to keep):" or "Sell on AH items in your bags (uncheck to keep):")
     emptyFS:SetText(convert and "Nothing worth converting in your bags." or "Nothing flagged \"Sell on AH\" in your bags.")
     SetStatus("")
@@ -233,9 +236,11 @@ function RunBatch()
             return Finish("Couldn't attach any items. Open the Send Mail tab and try again.")
         end
         return Finish(("Mailed %d stack%s in %d mail%s to %s."):format(
-            job.stacks, job.stacks == 1 and "" or "s", #job.batches, #job.batches == 1 and "" or "s", job.recipient))
+            job.stacks, job.stacks == 1 and "" or "s", #job.batches, #job.batches == 1 and "" or "s",
+            table.concat(job.recipients, ", ")))
     end
-    SetStatus(("Sending mail %d of %d..."):format(job.idx, #job.batches))
+    job.recipient = batch.to
+    SetStatus(("Sending mail %d of %d to %s..."):format(job.idx, #job.batches, batch.to))
     if ClearSendMail then pcall(ClearSendMail) end
 
     local k, attached = 1, 0
@@ -262,32 +267,45 @@ end
 local function StartSend()
     if job then return end
     SaveRecipient()
-    local recipient = SOC.db[RecipientKey()]
-    local who = mode == "convert" and "crafter" or "alt"
-    if recipient == "" then return SetStatus("Enter your " .. who .. "'s name first.") end
-    if recipient:lower() == (UnitName("player") or ""):lower() then
-        return SetStatus("That's this character. Enter your " .. who .. "'s name.")
+    local alt = SOC.db.mailRecipient
+    local self = (UnitName("player") or ""):lower()
+    if mode == "ah" then
+        if alt == "" then return SetStatus("Enter your alt's name first.") end
+        if alt:lower() == self then return SetStatus("That's this character. Enter your alt's name.") end
     end
     if not (MailFrame and MailFrame:IsShown()) then return SetStatus("Open a mailbox first.") end
 
-    local slots = {}
+    -- Group the selected stacks by who receives them.
+    local groups, order = {}, {}
     for _, e in ipairs(entries) do
         if not SOC.db.mailIgnore[e.itemID] then
-            for _, s in ipairs(e.slots) do slots[#slots + 1] = s end
+            local to = alt
+            if mode == "convert" then to = SOC.CrafterFor(e.prof) end
+            if not to or to == "" then
+                return SetStatus("No crafter set for " .. (e.prof or "that profession") .. ". Set one in the options.")
+            end
+            if to:lower() == SOC.SelfKey():lower() then
+                return SetStatus("The " .. e.prof .. " crafter is this character. Refresh and try again.")
+            end
+            if not groups[to] then groups[to] = {}; order[#order + 1] = to end
+            for _, s in ipairs(e.slots) do table.insert(groups[to], s) end
         end
     end
-    if #slots == 0 then return SetStatus("Nothing selected.") end
+    if #order == 0 then return SetStatus("Nothing selected.") end
 
     -- Attaching needs the Send Mail tab.
     if MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, nil, 2) end
 
     local batches = {}
-    for i = 1, #slots, MAX_ATTACH do
-        local b = {}
-        for j = i, math.min(i + MAX_ATTACH - 1, #slots) do b[#b + 1] = slots[j] end
-        batches[#batches + 1] = b
+    for _, to in ipairs(order) do
+        local slots = groups[to]
+        for i = 1, #slots, MAX_ATTACH do
+            local b = { to = to }
+            for j = i, math.min(i + MAX_ATTACH - 1, #slots) do b[#b + 1] = slots[j] end
+            batches[#batches + 1] = b
+        end
     end
-    job = { recipient = recipient, batches = batches, idx = 1, stacks = 0,
+    job = { batches = batches, recipients = order, idx = 1, stacks = 0,
             subject = mode == "convert" and "Sell or Cook (craft)" or "Sell or Cook" }
     UpdateSummary()
     RunBatch()

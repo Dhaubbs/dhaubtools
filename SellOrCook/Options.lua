@@ -131,6 +131,28 @@ NumberBox("Postage per mail (copper)", "mailPostage", { min = 0, max = 10000 })
 NumberBox("\"Save for later\" look-ahead (skill points)", "lookAhead", { min = 0, max = 300 })
 NumberBox("Cooking skill override (blank = automatic)", "skillOverride", { min = 1, max = 300, allowBlank = true })
 
+Header("Toons and professions")
+local toonNote = Note("0 toons recorded.")
+refreshers[#refreshers + 1] = function()
+    local n = 0
+    for _ in pairs(SOC.db.toons or {}) do n = n + 1 end
+    toonNote:SetText(("%d toon%s recorded. Log each toon in once to record its professions."):format(n, n == 1 and "" or "s"))
+end
+Note("Crafter for each profession (click to cycle through the toons that have it). Convert mails your ore or cloth there.")
+for _, prof in ipairs(SOC.ConvertProfessions()) do
+    local b = Button("", 300, 20, function()
+        SOC.CycleCrafter(prof)
+        if SOC.OptionsRefresh then SOC.OptionsRefresh() end
+    end)
+    refreshers[#refreshers + 1] = function()
+        local who = SOC.CrafterFor(prof)
+        b:SetText(prof .. ":  " .. (who or "none (no convert)"))
+        b:SetEnabled(#SOC.ToonsWith(prof) > 0 or who ~= nil)
+    end
+    y = y - 28
+end
+y = y - 6
+
 Header("Data")
 NumberBox("Flag price data older than (hours, 0 = never)", "staleHours", { min = 0, max = 720 })
 Checkbox("Re-read my recipes whenever I open the Cooking window", "autoScan")

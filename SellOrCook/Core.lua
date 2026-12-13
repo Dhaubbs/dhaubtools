@@ -16,7 +16,7 @@ local defaults = {
     staleHours   = 6,      -- price data older than this is flagged in tooltips
     minimap      = { hide = false, angle = 215 },
     mailRecipient = "",    -- alt that receives "Sell on AH" items
-    mailCrafter  = "",     -- crafter that receives "Convert" items
+    mailCrafters = {},     -- [profession] = "Name-Realm" toon that crafts and receives "Convert" items
     mailPostage  = 30,     -- copper per mail; spread across its stacks when amortizing
     mailIgnore   = {},     -- [itemID] = true: never mail this item
     mailSkipCat  = {},     -- [subclassID] = true: never mail this category (5 cloth, 6 leather, 7 ore, 8 cooking, 9 herb)
@@ -53,9 +53,37 @@ end
 local function print_(msg) print("|cff33ccffSellOrCook|r " .. msg) end
 SOC.Print = print_
 
+-- Remember this toon's professions and ranks in SellOrCookDB.toons, so mail routing can pick a crafter.
+-- Skipped while no skill lines are loaded, and never overwrites a known list with an empty one.
+-- "Name-Realm" of this character, the key used in SellOrCookDB.toons and mailCrafters.
+function SOC.SelfKey()
+    return (UnitName("player") or "") .. "-" .. (GetRealmName() or "")
+end
+
+function SOC.RecordToon()
+    local db = SOC.db
+    if not db or not UnitName then return end
+    local profs = {}
+    for _, name in ipairs(SOC.ProfessionNames) do
+        local rank = SOC.ProfessionRank(name)
+        if rank then profs[name] = rank end
+    end
+    if next(profs) == nil then return end
+    local key = SOC.SelfKey()
+    local _, class = UnitClass("player")
+    db.toons = db.toons or {}
+    db.toons[key] = { class = class, profs = profs, seen = time() }
+end
+
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
-f:SetScript("OnEvent", function(_, _, name)
+f:RegisterEvent("PLAYER_ENTERING_WORLD")
+f:RegisterEvent("SKILL_LINES_CHANGED")
+f:SetScript("OnEvent", function(_, event, name)
+    if event ~= "ADDON_LOADED" then
+        if SOC.db then SOC.RecordToon() end
+        return
+    end
     if name ~= ADDON then return end
     SellOrCookDB = SellOrCookDB or {}
     for k, v in pairs(defaults) do
@@ -63,6 +91,7 @@ f:SetScript("OnEvent", function(_, _, name)
     end
     SOC.db = SellOrCookDB
     if type(SOC.db.minimap) ~= "table" then SOC.db.minimap = copy(defaults.minimap) end
+    SOC.db.toons = SOC.db.toons or {}
     SOC.BuildIndex()
 end)
 

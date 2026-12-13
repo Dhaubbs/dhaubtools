@@ -114,9 +114,18 @@ local function AddLines(tooltip, itemID)
         else
             tooltip:AddDoubleLine("Converts to " .. c.name .. ":", "no AH data", 0.6, 0.8, 1, 0.5, 0.5, 0.5)
         end
-        local have = SOC.ProfessionRank(c.prof)
+        -- the assigned crafter does the work, so check its recorded rank (fall back to this toon)
+        local crafter = SOC.CrafterFor(c.prof)
+        local have
+        if crafter and crafter:lower() ~= SOC.SelfKey():lower() then
+            local t = SOC.db.toons and SOC.db.toons[crafter]
+            have = t and t.profs and t.profs[c.prof] or 0
+        else
+            have = SOC.ProfessionRank(c.prof)
+        end
         if not have or have < c.skill then
-            tooltip:AddLine(("  Needs %s %d (you have %d)"):format(c.prof, c.skill, have or 0), 1, 0.45, 0.2)
+            local who = (crafter and crafter:lower() ~= SOC.SelfKey():lower()) and crafter:match("^[^-]+") or "you"
+            tooltip:AddLine(("  Needs %s %d (%s has %d)"):format(c.prof, c.skill, who, have or 0), 1, 0.45, 0.2)
         end
     end
 
