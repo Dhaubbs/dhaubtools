@@ -1,6 +1,6 @@
 local ADDON, SOC = ...
 
-local ICON = "Interface\\AddOns\\Dhaubtools\\SellOrCook\\Media\\icon.tga"
+local ICON = "Interface\\AddOns\\Dhaubtools\\Media\\icon.tga"
 local atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
 
 local btn = CreateFrame("Button", "SellOrCookMinimapButton", Minimap)
