@@ -129,6 +129,11 @@ local function CreateSlot(family)
         GameTooltip:Hide()
         HoverLeave()
     end)
+    -- TEMP debug: confirm the click reaches the slot and which spell it uses. Remove after diagnosis.
+    b:HookScript("OnClick", function()
+        print("|cff33ff99DHT pet click|r " .. b.spell .. " known=" .. tostring(b.known)
+            .. " spellInfo=" .. tostring(C_Spell.GetSpellInfo(b.spell) ~= nil))
+    end)
     b:Hide()
     return b
 end
