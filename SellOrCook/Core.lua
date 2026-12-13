@@ -6,6 +6,7 @@ local defaults = {
     showCooking  = true,
     skillUpOnly  = false,  -- true = only list recipes that can still give a skill-up
     showVerdict  = true,
+    showBorder   = true,   -- box around the Dhaubtools lines in item tooltips
     lookAhead    = 75,     -- recipes needing up to this many skill points above yours count as 'save for later'
     maxLines     = 6,      -- max recipe lines in a tooltip
     autoScan     = true,   -- rescan recipes whenever the Cooking window opens

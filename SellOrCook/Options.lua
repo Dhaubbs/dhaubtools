@@ -121,6 +121,7 @@ Checkbox("Show AH price (per item / per stack)", "showPrice")
 Checkbox("Show cooking recipes that use the item", "showCooking")
 Checkbox("Only list recipes that can still give a skill-up", "skillUpOnly")
 Checkbox("Show the Sell / Cook / Vendor verdict", "showVerdict")
+Checkbox("Box around the Dhaubtools lines in item tooltips", "showBorder")
 NumberBox("Max recipe lines in a tooltip", "maxLines", { min = 1, max = 30 })
 
 Header("Verdict rules")

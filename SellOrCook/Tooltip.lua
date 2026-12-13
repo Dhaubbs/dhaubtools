@@ -39,21 +39,32 @@ local function StackCount(tooltip, itemID)
     if ok then return count end
 end
 
--- Thin frame around an item tooltip that Dhaubtools added lines to, so it's clear which addon is talking.
+-- Thin box around just the Dhaubtools lines (first..last) in an item tooltip, so it's clear which addon is talking.
+-- Anchored to the line FontStrings, so the game does the layout. Hidden when first/last are nil or the option is off.
 local BORDER_COLOR = { 0.3, 0.7, 1 }
-local function SetBorder(tooltip, shown)
+local function SetBorder(tooltip, first, last)
     local b = tooltip.socBorder
+    local name = tooltip:GetName()
+    local topFS = first and last and name and _G[name .. "TextLeft" .. first]
+    local botFS = topFS and _G[name .. "TextLeft" .. last]
+    if not (botFS and SOC.db and SOC.db.showBorder) then
+        if b then b:Hide() end
+        return
+    end
     if not b then
-        if not shown then return end
         b = CreateFrame("Frame", nil, tooltip, "BackdropTemplate")
-        b:SetAllPoints(tooltip)
-        b:SetFrameLevel(tooltip:GetFrameLevel() + 20)
         b:EnableMouse(false)
+        b:SetFrameLevel(tooltip:GetFrameLevel() + 20)
         b:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 2 })
         b:SetBackdropBorderColor(unpack(BORDER_COLOR))
         tooltip.socBorder = b
     end
-    b:SetShown(shown and true or false)
+    b:ClearAllPoints()
+    b:SetPoint("LEFT", tooltip, "LEFT", 4, 0)
+    b:SetPoint("RIGHT", tooltip, "RIGHT", -4, 0)
+    b:SetPoint("TOP", topFS, "TOP", 0, 4)
+    b:SetPoint("BOTTOM", botFS, "BOTTOM", 0, -4)
+    b:Show()
 end
 
 local function AddLines(tooltip, itemID)
@@ -64,6 +75,7 @@ local function AddLines(tooltip, itemID)
     local price = SOCPriceData and SOCPriceData[itemID]
 
     tooltip:AddLine(" ")
+    local first = tooltip:NumLines() + 1   -- first line after the spacer is ours
 
     -- Price (second-lowest listing): per item / per stack
     if db.showPrice then
@@ -165,7 +177,7 @@ local function AddLines(tooltip, itemID)
         local text = (verdict == "convert") and ("Convert to " .. conv.name .. ", sell on AH") or style[1]
         tooltip:AddDoubleLine("Verdict:", text, 1, 1, 1, style[2], style[3], style[4])
     end
-    return true
+    return first, tooltip:NumLines()
 end
 
 local function Entry(tooltip, itemID, source)
@@ -174,15 +186,14 @@ local function Entry(tooltip, itemID, source)
             source, tostring(itemID), tostring(itemID and SOC.IsWatched(itemID) or false),
             tostring(tooltip:GetName())))
     end
-    local ok, result = pcall(AddLines, tooltip, itemID)
-    if not ok then SOC.Print("|cffff4444error:|r " .. tostring(result)) end
-    local added = ok and result
-    SetBorder(tooltip, added)
+    local ok, first, last = pcall(AddLines, tooltip, itemID)
+    if not ok then SOC.Print("|cffff4444error:|r " .. tostring(first)) end
+    if ok then SetBorder(tooltip, first, last) else SetBorder(tooltip) end
 end
 
 -- Hide the border whenever a tooltip is cleared, so it never sticks to spells or other tooltips.
 for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
-    if tt then tt:HookScript("OnTooltipCleared", function(self) SetBorder(self, false) end) end
+    if tt then tt:HookScript("OnTooltipCleared", function(self) SetBorder(self) end) end
 end
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
