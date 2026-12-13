@@ -1,0 +1,157 @@
+local ADDON, SOC = ...
+
+local function Coin(copper)
+    local fn = GetCoinTextureString or (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString)
+    return fn and fn(copper) or (copper .. "c")
+end
+
+local function VendorPrice(itemID)
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local _, _, _, _, _, _, _, _, _, _, sellPrice = getInfo(itemID)
+    return sellPrice or 0
+end
+
+local function AgeText(t)
+    local secs = time() - t
+    if secs < 3600 then return math.floor(secs / 60) .. "m" end
+    if secs < 86400 then return math.floor(secs / 3600) .. "h" end
+    return math.floor(secs / 86400) .. "d"
+end
+
+-- Stack size of the item under the cursor, or nil if we can't tell (chat links, AH rows, etc.).
+local function StackCount(tooltip, itemID)
+    local ok, count = pcall(function()
+        local owner = tooltip.GetOwner and tooltip:GetOwner()
+        if not owner then return nil end
+        local bag, slot
+        if owner.GetBagID then bag = owner:GetBagID() end
+        if bag == nil and owner.GetParent and owner:GetParent() and owner:GetParent().GetID then
+            bag = owner:GetParent():GetID()
+        end
+        slot = owner.GetID and owner:GetID()
+        if bag == nil or not slot or slot == 0 then return nil end
+        local getInfo = (C_Container and C_Container.GetContainerItemInfo) or GetContainerItemInfo
+        if not getInfo then return nil end
+        local info = getInfo(bag, slot)
+        if type(info) == "table" and info.itemID == itemID then return info.stackCount end
+        return nil
+    end)
+    if ok then return count end
+end
+
+local function AddLines(tooltip, itemID)
+    local db = SOC.db
+    if not db or not db.enabled or not itemID or not SOC.IsWatched(itemID) then return end
+
+    local skill = SOC.GetCookingSkill() or 0
+    local price = SOCPriceData and SOCPriceData[itemID]
+
+    tooltip:AddLine(" ")
+
+    -- Price (second-lowest listing): per item / per stack
+    if db.showPrice then
+        if price then
+            local count = StackCount(tooltip, itemID)
+            local text = Coin(price.p)
+            if count and count > 1 then
+                text = text .. " / " .. Coin(price.p * count)
+            end
+            tooltip:AddDoubleLine("AH price:", text, 0.6, 0.8, 1, 1, 1, 1)
+            if SOCPriceData.updated then
+                local stale = db.staleHours and db.staleHours > 0
+                    and (time() - SOCPriceData.updated) > db.staleHours * 3600
+                if stale then
+                    tooltip:AddLine("  data age " .. AgeText(SOCPriceData.updated) .. " (stale: run the companion)", 1, 0.45, 0.2)
+                else
+                    tooltip:AddLine("  data age " .. AgeText(SOCPriceData.updated), 0.5, 0.5, 0.5)
+                end
+            end
+        else
+            tooltip:AddLine("AH price: no data", 0.6, 0.8, 1)
+        end
+    end
+
+    -- Cooking recipes
+    local uses = SOC.GetUses(itemID) or {}
+    local relevant = {}
+    local keepNow, keepSoon = false, false
+    for _, use in ipairs(uses) do
+        local r = use.recipe
+        local diff = SOC.Difficulty(r, skill)
+        if diff ~= "trivial" then
+            if skill >= r.o then keepNow = true
+            elseif r.o <= skill + db.lookAhead then keepSoon = true end
+        end
+        if not db.skillUpOnly or diff ~= "trivial" then
+            relevant[#relevant + 1] = { recipe = r, qty = use.qty, diff = diff }
+        end
+    end
+
+    if db.showCooking then
+        table.sort(relevant, function(x, y)
+            local xt, yt = x.diff == "trivial", y.diff == "trivial"
+            if xt ~= yt then return yt end
+            if x.recipe.o ~= y.recipe.o then return x.recipe.o < y.recipe.o end
+            return x.recipe.name < y.recipe.name
+        end)
+        local shown = 0
+        for _, e in ipairs(relevant) do
+            if shown >= db.maxLines then break end
+            local r = e.recipe
+            local locked = skill < r.o
+            local c = locked and SOC.Colors.locked or SOC.Colors[e.diff]
+            local right = {}
+            if locked then right[#right + 1] = "needs " .. r.o end
+            if db.known then
+                if db.known[r.name] then right[#right + 1] = "learned"
+                else right[#right + 1] = SOC.SourceLabels[r.src] or "source unknown" end
+            else
+                right[#right + 1] = SOC.SourceLabels[r.src] or "source unknown"
+            end
+            tooltip:AddDoubleLine(("  %s (x%d)"):format(r.name, e.qty), table.concat(right, ", "),
+                c[1], c[2], c[3], 0.6, 0.6, 0.6)
+            shown = shown + 1
+        end
+        if #relevant > shown then
+            tooltip:AddLine(("  +%d more recipes"):format(#relevant - shown), 0.5, 0.5, 0.5)
+        end
+        local subclassID = select(7, SOC.ItemInstant(itemID))
+        if #uses == 0 and subclassID == 8 then
+            tooltip:AddLine("Cooking: no known recipe uses this", 0.5, 0.5, 0.5)
+        end
+    end
+
+    -- Verdict
+    if db.showVerdict then
+        local style = SOC.VerdictStyle[(SOC.Evaluate(itemID, skill))]
+        tooltip:AddDoubleLine("Verdict:", style[1], 1, 1, 1, style[2], style[3], style[4])
+    end
+end
+
+local function Entry(tooltip, itemID, source)
+    if SOC.debug then
+        SOC.Print(("tooltip hook fired (%s): itemID=%s watched=%s tooltip=%s"):format(
+            source, tostring(itemID), tostring(itemID and SOC.IsWatched(itemID) or false),
+            tostring(tooltip:GetName())))
+    end
+    local ok, err = pcall(AddLines, tooltip, itemID)
+    if not ok then SOC.Print("|cffff4444error:|r " .. tostring(err)) end
+end
+
+if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
+    SOC.hookMode = "TooltipDataProcessor"
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+        local id = data and (data.id or data.itemID)
+        Entry(tooltip, id, "post-call")
+    end)
+else
+    -- Older-style fallback
+    SOC.hookMode = "OnTooltipSetItem"
+    local function hook(tooltip)
+        tooltip:HookScript("OnTooltipSetItem", function(self)
+            local _, link = self:GetItem()
+            if link then Entry(self, (SOC.ItemInstant(link)), "OnTooltipSetItem") end
+        end)
+    end
+    hook(GameTooltip); hook(ItemRefTooltip)
+end

@@ -3,8 +3,17 @@
 ## Notes: Personal utility addon
 ## Author: Dhaubbs
 ## Version: 0.1.0
-## SavedVariables: DhaubtoolsDB
+## SavedVariables: DhaubtoolsDB, SellOrCookDB
 
 Dhaubtools.lua
 TotemTimers.lua
 BagCleaner.lua
+SellOrCook\Core.lua
+SellOrCook\RecipeData.lua
+SellOrCook\Recipes.lua
+SellOrCook\Scan.lua
+SellOrCook\PriceData.lua
+SellOrCook\Tooltip.lua
+SellOrCook\Mail.lua
+SellOrCook\Options.lua
+SellOrCook\Minimap.lua
