@@ -107,11 +107,13 @@ summonHelperCheck:SetScript("OnClick", function(self)
     if ns.refreshSummonHelper then ns.refreshSummonHelper() end
 end)
 
-classPanel:SetScript("OnShow", function()
+local function syncClassChecks()
     mapButtonsCheck:SetChecked(mapButtonsEnabled())
     petButtonCheck:SetChecked(petButtonEnabled())
     summonHelperCheck:SetChecked(summonHelperEnabled())
-end)
+end
+syncClassChecks()
+classPanel:SetScript("OnShow", syncClassChecks)
 
 ns.classCategory = Settings.RegisterCanvasLayoutSubcategory(ns.category, classPanel, "Class QoL")
 
