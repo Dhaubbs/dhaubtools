@@ -263,21 +263,19 @@ for _, eventName in ipairs({
 end
 events:SetScript("OnEvent", refresh)
 
--- Draws a round gold-ringed button with a gold quest exclamation mark and a red X, from vector textures.
-local function addQuestCleanupIcon(button)
-    -- Circular discs: a texture clipped by the round alpha mask Blizzard uses for portraits.
-    local function disc(size, r, g, b, a)
-        local texture = button:CreateTexture(nil, "BACKGROUND")
-        texture:SetColorTexture(r, g, b, a)
-        texture:SetSize(size, size)
-        texture:SetPoint("CENTER")
-        local mask = button:CreateMaskTexture()
+-- Draws a gold quest exclamation mark with a red X through it, from vector textures.
+-- circular (Ellesmere): a dark round backdrop, with the mark clipped to the same circle.
+local function addQuestCleanupIcon(button, circular)
+    local mask
+    if circular then
+        mask = button:CreateMaskTexture()
         mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        mask:SetAllPoints(texture)
-        texture:AddMaskTexture(mask)
+        mask:SetAllPoints(button)
+        local backdrop = button:CreateTexture(nil, "BACKGROUND")
+        backdrop:SetColorTexture(0.05, 0.05, 0.05, 0.9)
+        backdrop:SetAllPoints(button)
+        backdrop:AddMaskTexture(mask)
     end
-    disc(24, 1, 0.82, 0, 1)                       -- gold ring
-    disc(22, 0.05, 0.05, 0.05, 0.9)               -- dark centre
 
     local function bar(width, height, r, g, b, x, y, rotation)
         local texture = button:CreateTexture(nil, "OVERLAY")
@@ -287,11 +285,14 @@ local function addQuestCleanupIcon(button)
         if rotation then
             texture:SetRotation(math.rad(rotation))
         end
+        if mask then
+            texture:AddMaskTexture(mask)
+        end
     end
-    bar(3, 9, 1, 0.82, 0, 0, 2)                   -- exclamation stem
-    bar(3, 3, 1, 0.82, 0, 0, -6)                  -- exclamation dot
-    bar(2.5, 16, 0.9, 0.15, 0.15, 0, 0, 45)       -- X
-    bar(2.5, 16, 0.9, 0.15, 0.15, 0, 0, -45)
+    bar(3, 10, 1, 0.82, 0, 0, 2)                  -- exclamation stem
+    bar(3, 3, 1, 0.82, 0, 0, -7)                  -- exclamation dot
+    bar(2.5, 20, 0.9, 0.15, 0.15, 0, 0, 45)       -- X
+    bar(2.5, 20, 0.9, 0.15, 0.15, 0, 0, -45)
 end
 
 -- Adds a Cleanup button to the bag window's header row.
@@ -319,9 +320,16 @@ local function addBagButton()
             -- Ellesmere keeps its header row in window.Header. Blizzard frames have no Header, so use the window itself.
             local host = window.Header or window
             -- Child of the header so it moves with the bag frame. DIALOG strata keeps it above the frame's artwork.
-            -- Plain button, no square template: the icon is a circle, like Ellesmere's header icons.
-            local button = CreateFrame("Button", nil, host)
-            button:SetSize(24, 24)
+            -- Ellesmere's header icons are 24px and round; the default bag window keeps the standard 28px button.
+            local isEllesmere = window == _G.EUI_MainBagFrame
+            local button
+            if isEllesmere then
+                button = CreateFrame("Button", nil, host)
+                button:SetSize(24, 24)
+            else
+                button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
+                button:SetSize(28, 28)
+            end
             button:SetFrameStrata("DIALOG")
             -- Sit in the same header row, left of Ellesmere's icons when its search box exists.
             local close = window.CloseButton or host.CloseButton
@@ -334,7 +342,7 @@ local function addBagButton()
                     button:SetPoint("TOPRIGHT", host, "TOPRIGHT", -34, -5)
                 end
             end
-            addQuestCleanupIcon(button)
+            addQuestCleanupIcon(button, isEllesmere)
             button:SetScript("OnClick", openCleanupWindow)
             button:SetScript("OnEnter", function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_LEFT")
