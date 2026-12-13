@@ -271,12 +271,16 @@ local function addBagButton()
     local parents = { ContainerFrameCombinedBags, _G.ContainerFrame1 }
     for _, parent in ipairs(parents) do
         if parent and not parent.dhaubtoolsButton then
-            local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+            -- Parented to UIParent on DIALOG strata so it draws above the bag window's child frames.
+            local button = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
             button:SetSize(80, 22)
-            button:SetFrameLevel(parent:GetFrameLevel() + 50) -- draw above the bag window's own child frames
+            button:SetFrameStrata("DIALOG")
             button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -34, -5)
             button:SetText("Cleanup")
             button:SetScript("OnClick", openCleanupWindow)
+            button:SetShown(parent:IsShown())
+            parent:HookScript("OnShow", function() button:Show() end)
+            parent:HookScript("OnHide", function() button:Hide() end)
             parent.dhaubtoolsButton = button
         end
     end
