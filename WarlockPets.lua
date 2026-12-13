@@ -22,12 +22,14 @@ local function petButtonEnabled()
 end
 
 -- Read-only spellbook scan. Returns a table of summon spell name -> spellbook index.
+local SPELL_BANK = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or BOOKTYPE_SPELL
+
 local function KnownSummons()
     local known = {}
-    for tab = 1, GetNumSpellTabs() do
-        local _, _, offset, count = GetSpellTabInfo(tab)
-        for i = offset + 1, offset + count do
-            local name = GetSpellBookItemName(i, BOOKTYPE_SPELL)
+    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+        local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
+        for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+            local name = C_SpellBook.GetSpellBookItemName(i, SPELL_BANK)
             if name then known[name] = i end
         end
     end
@@ -36,7 +38,7 @@ end
 
 local function SummonTexture(spellName, index)
     if C_Spell and C_Spell.GetSpellTexture then return C_Spell.GetSpellTexture(spellName) end
-    if index then return GetSpellTexture(index, BOOKTYPE_SPELL) end
+    if index then return C_SpellBook.GetSpellBookItemTexture(index, SPELL_BANK) end
 end
 
 -- Family name of the active pet (e.g. "Imp"), or nil when no pet is out.
@@ -140,19 +142,6 @@ local function RefreshKnown()
     end
 end
 
--- TEMP debug: dump spellbook entries that look like demon summons. Remove after diagnosis.
-local function DebugSummons()
-    print("|cff33ff99DHT pet debug|r tabs=" .. GetNumSpellTabs())
-    for name, i in pairs(KnownSummons()) do
-        if name:find("Summon") or name:find("Grimoire") or name:find("Demon") then
-            print("  book " .. i .. ": " .. name)
-        end
-    end
-    for _, b in ipairs(slots) do
-        print("  slot " .. b.spell .. " known=" .. tostring(b.known))
-    end
-end
-
 local function SavePosition()
     local point, _, relPoint, x, y = bar:GetPoint()
     DhaubtoolsDB = DhaubtoolsDB or {}
@@ -228,7 +217,6 @@ driver:SetScript("OnEvent", function(_, event, unit)
             Build()
             RefreshKnown()
             Refresh()
-            C_Timer.After(2, DebugSummons)
         end
         return
     end

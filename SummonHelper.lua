@@ -30,16 +30,13 @@ end
 -- Read-only spellbook scan for the summon.
 local function ScanSummon()
     summonIndex, summonTexture = nil, nil
-    for tab = 1, GetNumSpellTabs() do
-        local _, _, offset, count = GetSpellTabInfo(tab)
-        for i = offset + 1, offset + count do
-            if GetSpellBookItemName(i, BOOKTYPE_SPELL) == SUMMON_SPELL then
+    local bank = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or BOOKTYPE_SPELL
+    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+        local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
+        for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+            if C_SpellBook.GetSpellBookItemName(i, bank) == SUMMON_SPELL then
                 summonIndex = i
-                if C_Spell and C_Spell.GetSpellTexture then
-                    summonTexture = C_Spell.GetSpellTexture(SUMMON_SPELL)
-                else
-                    summonTexture = GetSpellTexture(i, BOOKTYPE_SPELL)
-                end
+                summonTexture = C_Spell.GetSpellTexture(SUMMON_SPELL)
                 return
             end
         end

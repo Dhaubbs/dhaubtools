@@ -89,11 +89,9 @@ local function eachItemButton(callback)
         end
     end
     for _, containerFrame in ipairs(containers) do
-        if containerFrame.EnumerateValidItems then
-            for button in containerFrame:EnumerateValidItems() do
-                if button then
-                    callback(button)
-                end
+        for _, child in ipairs({ containerFrame:GetChildren() }) do
+            if child.GetBagID and child.GetID then
+                callback(child)
             end
         end
     end
