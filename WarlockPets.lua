@@ -9,12 +9,15 @@ local PETS = { "Imp", "Voidwalker", "Succubus", "Felhunter", "Felguard" }
 local NO_PET_ICON = "Interface\\AddOns\\Dhaubtools\\Media\\warlock-nopet.tga"
 local MAIN_SIZE, PET_SIZE, GAP = 40, 32, 4
 local HIDE_DELAY = 0.1
+local ANIM_TIME = 0.2
 
 local bar
 local slots = {}
 local hovering = 0
 local flyoutOpen = false
 local enabled = false
+local animator = CreateFrame("Frame")
+animator:Hide()
 
 -- Checkbox on the Class QoL page; on by default.
 local function petButtonEnabled()
@@ -47,27 +50,56 @@ local function ActiveFamily()
     return UnitCreatureFamily("pet")
 end
 
+-- Decides which slots should be out and where they rest. The animator moves them there.
 local function Layout()
     local active = ActiveFamily()
     local left, right = 0, 0
     local n = 0
     for _, b in ipairs(slots) do
-        local show = flyoutOpen and b.known and b.family ~= active
-        b:SetShown(show)
-        if show then
+        b.wantShow = flyoutOpen and b.known and b.family ~= active or false
+        if b.wantShow then
             -- Alternate sides so the flyout splits evenly, nearest to the button first.
+            -- Offsets are slot centers relative to the button's center.
             n = n + 1
-            b:ClearAllPoints()
             if n % 2 == 1 then
                 left = left + 1
-                b:SetPoint("RIGHT", bar, "LEFT", -GAP - (left - 1) * (PET_SIZE + GAP), 0)
+                b.destX = -(MAIN_SIZE / 2 + GAP + PET_SIZE / 2 + (left - 1) * (PET_SIZE + GAP))
             else
                 right = right + 1
-                b:SetPoint("LEFT", bar, "RIGHT", GAP + (right - 1) * (PET_SIZE + GAP), 0)
+                b.destX = MAIN_SIZE / 2 + GAP + PET_SIZE / 2 + (right - 1) * (PET_SIZE + GAP)
             end
         end
     end
+    animator:Show()
 end
+
+-- Slides each slot between the button's center (closed) and its resting spot (open),
+-- fading it in as it goes. Runs only while a slot is moving.
+local function EaseOut(p)
+    return 1 - (1 - p) * (1 - p) * (1 - p)
+end
+
+animator:SetScript("OnUpdate", function(_, elapsed)
+    local moving = false
+    for _, b in ipairs(slots) do
+        local target = b.wantShow and 1 or 0
+        if b.p ~= target then
+            local step = elapsed / ANIM_TIME
+            if b.p < target then
+                b.p = math.min(target, b.p + step)
+            else
+                b.p = math.max(target, b.p - step)
+            end
+            local e = EaseOut(b.p)
+            b:SetAlpha(e)
+            b:ClearAllPoints()
+            b:SetPoint("CENTER", bar, "CENTER", b.destX * e, 0)
+            b:SetShown(b.p > 0)
+            moving = moving or b.p ~= target
+        end
+    end
+    if not moving then animator:Hide() end
+end)
 
 local function UpdateMainIcon()
     if UnitExists("pet") then
@@ -113,6 +145,9 @@ local function CreateSlot(family)
     b.family = family
     b.spell = "Summon " .. family
     b.known = false
+    b.p = 0
+    b.destX = 0
+    b.wantShow = false
     b:SetAttribute("type", "macro")
     b:SetAttribute("macrotext", "/cast " .. b.spell)
     b.icon = b:CreateTexture(nil, "ARTWORK")
