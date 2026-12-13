@@ -278,13 +278,22 @@ local function addBagButton()
             button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -34, -5)
             button:SetText("Cleanup")
             button:SetScript("OnClick", openCleanupWindow)
-            button:SetShown(parent:IsShown())
-            parent:HookScript("OnShow", function() button:Show() end)
-            parent:HookScript("OnHide", function() button:Hide() end)
             parent.dhaubtoolsButton = button
         end
     end
 end
+
+-- Keeps each Cleanup button shown exactly when its bag window is shown.
+-- Show/hide hooks missed some bag-open paths (e.g. with Ellesmere UI), so check every frame.
+local visibilitySync = CreateFrame("Frame")
+visibilitySync:SetScript("OnUpdate", function()
+    for _, parent in ipairs({ ContainerFrameCombinedBags, _G.ContainerFrame1 }) do
+        local button = parent and parent.dhaubtoolsButton
+        if button and button:IsShown() ~= parent:IsShown() then
+            button:SetShown(parent:IsShown())
+        end
+    end
+end)
 
 local buttonLoader = CreateFrame("Frame")
 buttonLoader:RegisterEvent("PLAYER_LOGIN")
