@@ -109,7 +109,7 @@ end
 local function CreateSlot(family)
     local b = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate")
     b:SetSize(PET_SIZE, PET_SIZE)
-    b:RegisterForClicks("LeftButtonUp")
+    b:RegisterForClicks("AnyUp")
     b.family = family
     b.spell = "Summon " .. family
     b.known = false
