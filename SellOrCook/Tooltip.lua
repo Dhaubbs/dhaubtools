@@ -39,6 +39,23 @@ local function StackCount(tooltip, itemID)
     if ok then return count end
 end
 
+-- Thin frame around an item tooltip that Dhaubtools added lines to, so it's clear which addon is talking.
+local BORDER_COLOR = { 0.3, 0.7, 1 }
+local function SetBorder(tooltip, shown)
+    local b = tooltip.socBorder
+    if not b then
+        if not shown then return end
+        b = CreateFrame("Frame", nil, tooltip, "BackdropTemplate")
+        b:SetAllPoints(tooltip)
+        b:SetFrameLevel(tooltip:GetFrameLevel() + 20)
+        b:EnableMouse(false)
+        b:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 2 })
+        b:SetBackdropBorderColor(unpack(BORDER_COLOR))
+        tooltip.socBorder = b
+    end
+    b:SetShown(shown and true or false)
+end
+
 local function AddLines(tooltip, itemID)
     local db = SOC.db
     if not db or not db.enabled or not itemID or not SOC.IsWatched(itemID) then return end
@@ -148,6 +165,7 @@ local function AddLines(tooltip, itemID)
         local text = (verdict == "convert") and ("Convert to " .. conv.name .. ", sell on AH") or style[1]
         tooltip:AddDoubleLine("Verdict:", text, 1, 1, 1, style[2], style[3], style[4])
     end
+    return true
 end
 
 local function Entry(tooltip, itemID, source)
@@ -156,8 +174,15 @@ local function Entry(tooltip, itemID, source)
             source, tostring(itemID), tostring(itemID and SOC.IsWatched(itemID) or false),
             tostring(tooltip:GetName())))
     end
-    local ok, err = pcall(AddLines, tooltip, itemID)
-    if not ok then SOC.Print("|cffff4444error:|r " .. tostring(err)) end
+    local ok, result = pcall(AddLines, tooltip, itemID)
+    if not ok then SOC.Print("|cffff4444error:|r " .. tostring(result)) end
+    local added = ok and result
+    SetBorder(tooltip, added)
+end
+
+-- Hide the border whenever a tooltip is cleared, so it never sticks to spells or other tooltips.
+for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
+    if tt then tt:HookScript("OnTooltipCleared", function(self) SetBorder(self, false) end) end
 end
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
