@@ -71,6 +71,26 @@ local function AddLines(tooltip, itemID)
         end
     end
 
+    -- Conversion (ore -> bar, cloth -> bolt): the converted item's AH price and what you'd net
+    local c = SOC.Conversions[itemID]
+    if c then
+        local outPrice = SOCPriceData and SOCPriceData[c.out]
+        if outPrice then
+            local _, net = SOC.ConversionFor(itemID)
+            tooltip:AddDoubleLine("Converts to " .. c.name .. ":", Coin(outPrice.p) .. " ea", 0.6, 0.8, 1, 1, 1, 1)
+            tooltip:AddLine(("  %d in -> %d out"):format(c.inQty, c.outQty), 0.5, 0.5, 0.5)
+            if net then
+                tooltip:AddDoubleLine("  Net per item after cut and mail:", Coin(net), 0.5, 0.5, 0.5, 1, 1, 1)
+            end
+        else
+            tooltip:AddDoubleLine("Converts to " .. c.name .. ":", "no AH data", 0.6, 0.8, 1, 0.5, 0.5, 0.5)
+        end
+        local have = SOC.ProfessionRank(c.prof)
+        if not have or have < c.skill then
+            tooltip:AddLine(("  Needs %s %d (you have %d)"):format(c.prof, c.skill, have or 0), 1, 0.45, 0.2)
+        end
+    end
+
     -- Cooking recipes
     local uses = SOC.GetUses(itemID) or {}
     local relevant = {}

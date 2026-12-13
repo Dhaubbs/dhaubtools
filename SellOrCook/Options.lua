@@ -126,6 +126,7 @@ NumberBox("Max recipe lines in a tooltip", "maxLines", { min = 1, max = 30 })
 Header("Verdict rules")
 NumberBox("AH cut (%)", "ahCut", { min = 0, max = 50, toDisplay = function(v) return v * 100 end, fromDisplay = function(n) return n / 100 end })
 NumberBox("Sell on AH only if it beats vendor by (x)", "ahMargin", { min = 1, max = 20 })
+NumberBox("Postage per mail (copper)", "mailPostage", { min = 0, max = 10000 })
 NumberBox("\"Save for later\" look-ahead (skill points)", "lookAhead", { min = 0, max = 300 })
 NumberBox("Cooking skill override (blank = automatic)", "skillOverride", { min = 1, max = 300, allowBlank = true })
 

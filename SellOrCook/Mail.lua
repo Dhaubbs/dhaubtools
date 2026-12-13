@@ -1,7 +1,7 @@
 local ADDON, SOC = ...
 
--- Mail every "Sell on AH" item in your bags to an alt, in batches of up to 12 attachments.
--- Items can be ignored one by one (uncheck the row) or by category.
+-- Mail "Sell on AH" items to your bank alt, or "Convert" items (ore, cloth) to your crafter.
+-- Batches of up to 12 attachments. Items can be ignored one by one (uncheck the row) or by category.
 
 local MAX_ATTACH = ATTACHMENTS_MAX_SEND or 12
 local ROW_H = 24
@@ -49,7 +49,7 @@ end
 
 -- ------------------------------------------------------------------ what's in the bags
 -- One entry per itemID: { itemID, name, icon, count, slots = {{bag,slot},...}, unit }
-local function Collect()
+local function Collect(mode)
     local db = SOC.db
     local byItem, list = {}, {}
     local lastBag = NUM_BAG_SLOTS or 4
@@ -63,11 +63,17 @@ local function Collect()
             if itemID and not info.isBound and not info.isLocked and SOC.IsWatched(itemID) then
                 local verdict, price = SOC.Evaluate(itemID)
                 local cat = Category(itemID)
-                if verdict == "ah" and price and not (cat and db.mailSkipCat[cat]) then
+                local unit
+                if mode == "convert" then
+                    if verdict == "convert" then unit = select(2, SOC.ConversionFor(itemID)) end
+                elseif verdict == "ah" and price then
+                    unit = price.p
+                end
+                if unit and not (cat and db.mailSkipCat[cat]) then
                     local e = byItem[itemID]
                     if not e then
                         e = { itemID = itemID, name = SOC.ItemName(itemID) or ("item " .. itemID),
-                              icon = info.iconFileID, count = 0, slots = {}, unit = price.p }
+                              icon = info.iconFileID, count = 0, slots = {}, unit = unit }
                         byItem[itemID] = e
                         list[#list + 1] = e
                     end
@@ -87,13 +93,19 @@ end
 
 -- ------------------------------------------------------------------ the window
 local dlg, scrollChild, emptyFS, summaryFS, statusFS, sendBtn, recipientBox
+local titleFS, recipientLbl, listLbl, tabAh, tabCraft
+local mode = "ah"      -- "ah": sell on AH, mail to alt. "convert": craft, mail to crafter.
 local rows, entries = {}, {}
 local job   -- the mailing in progress, or nil
-local Rebuild
+local Rebuild, SetMode
+
+local function RecipientKey()
+    return mode == "convert" and "mailCrafter" or "mailRecipient"
+end
 
 local function SaveRecipient()
     if recipientBox and SOC.db then
-        SOC.db.mailRecipient = strtrim(recipientBox:GetText() or "")
+        SOC.db[RecipientKey()] = strtrim(recipientBox:GetText() or "")
     end
 end
 
@@ -111,7 +123,7 @@ local function UpdateSummary()
     end
     summaryFS:SetText(n == 0 and "Nothing selected" or ("%d item type%s, about %s"):format(n, n == 1 and "" or "s", Money(total)))
     if n == 0 or job then sendBtn:Disable() else sendBtn:Enable() end
-    sendBtn:SetText(job and "Sending..." or "Send to alt")
+    sendBtn:SetText(job and "Sending..." or (mode == "convert" and "Send to crafter" or "Send to alt"))
 end
 
 local function GetRow(i)
@@ -150,7 +162,7 @@ end
 
 function Rebuild()
     if not dlg then return end
-    entries = Collect()
+    entries = Collect(mode)
     for i, e in ipairs(entries) do
         local row = GetRow(i)
         row.entry = e
@@ -164,6 +176,25 @@ function Rebuild()
     scrollChild:SetHeight(math.max(1, #entries * ROW_H))
     emptyFS:SetShown(#entries == 0)
     UpdateSummary()
+end
+
+-- Switch between selling on the AH (mail to the alt) and converting (mail to the crafter).
+function SetMode(m)
+    mode = m
+    if not dlg then return end
+    local convert = mode == "convert"
+    if convert then
+        tabCraft:LockHighlight(); tabAh:UnlockHighlight()
+    else
+        tabAh:LockHighlight(); tabCraft:UnlockHighlight()
+    end
+    titleFS:SetText(convert and "Sell or Cook: convert" or "Sell or Cook: sell on AH")
+    recipientLbl:SetText(convert and "Crafter:" or "Send to:")
+    recipientBox:SetText(SOC.db[RecipientKey()] or "")
+    listLbl:SetText(convert and "Items to convert (uncheck to keep):" or "Sell on AH items in your bags (uncheck to keep):")
+    emptyFS:SetText(convert and "Nothing worth converting in your bags." or "Nothing flagged \"Sell on AH\" in your bags.")
+    SetStatus("")
+    Rebuild()
 end
 
 -- ------------------------------------------------------------------ sending
@@ -184,7 +215,7 @@ local function DoSend(attached)
     job.waiting, job.attached = true, attached
     job.token = (job.token or 0) + 1
     local myToken = job.token
-    local subject = ("Sell or Cook: %d stack%s"):format(attached, attached == 1 and "" or "s")
+    local subject = ("%s: %d stack%s"):format(job.subject, attached, attached == 1 and "" or "s")
     local send = (C_Mail and C_Mail.SendMail) or SendMail
     send(job.recipient, subject, "")
     C_Timer.After(15, function()      -- no success event: give up instead of hanging
@@ -231,10 +262,11 @@ end
 local function StartSend()
     if job then return end
     SaveRecipient()
-    local recipient = SOC.db.mailRecipient
-    if recipient == "" then return SetStatus("Enter your alt's name first.") end
+    local recipient = SOC.db[RecipientKey()]
+    local who = mode == "convert" and "crafter" or "alt"
+    if recipient == "" then return SetStatus("Enter your " .. who .. "'s name first.") end
     if recipient:lower() == (UnitName("player") or ""):lower() then
-        return SetStatus("That's this character. Enter your alt's name.")
+        return SetStatus("That's this character. Enter your " .. who .. "'s name.")
     end
     if not (MailFrame and MailFrame:IsShown()) then return SetStatus("Open a mailbox first.") end
 
@@ -255,7 +287,8 @@ local function StartSend()
         for j = i, math.min(i + MAX_ATTACH - 1, #slots) do b[#b + 1] = slots[j] end
         batches[#batches + 1] = b
     end
-    job = { recipient = recipient, batches = batches, idx = 1, stacks = 0 }
+    job = { recipient = recipient, batches = batches, idx = 1, stacks = 0,
+            subject = mode == "convert" and "Sell or Cook (craft)" or "Sell or Cook" }
     UpdateSummary()
     RunBatch()
 end
@@ -273,7 +306,7 @@ local function BuildDialog()
         })
     end
     dlg = f
-    dlg:SetSize(380, 480)
+    dlg:SetSize(380, 500)
     dlg:SetFrameStrata("DIALOG")
     dlg:SetMovable(true)
     dlg:EnableMouse(true)
@@ -285,20 +318,30 @@ local function BuildDialog()
     else dlg:SetPoint("CENTER") end
     tinsert(UISpecialFrames, "SellOrCookMailFrame")      -- Esc closes it
 
-    local title = dlg.TitleText or (dlg.TitleContainer and dlg.TitleContainer.TitleText)
-    if not title then
-        title = dlg:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        title:SetPoint("TOP", 0, -8)
+    titleFS = dlg.TitleText or (dlg.TitleContainer and dlg.TitleContainer.TitleText)
+    if not titleFS then
+        titleFS = dlg:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        titleFS:SetPoint("TOP", 0, -8)
     end
-    title:SetText("Sell or Cook: mail to alt")
+
+    -- mode tabs
+    tabAh = CreateFrame("Button", nil, dlg, "UIPanelButtonTemplate")
+    tabAh:SetSize(120, 22)
+    tabAh:SetPoint("TOPLEFT", 16, -34)
+    tabAh:SetText("Sell on AH")
+    tabAh:SetScript("OnClick", function() if not job then SaveRecipient(); SetMode("ah") end end)
+    tabCraft = CreateFrame("Button", nil, dlg, "UIPanelButtonTemplate")
+    tabCraft:SetSize(120, 22)
+    tabCraft:SetPoint("LEFT", tabAh, "RIGHT", 6, 0)
+    tabCraft:SetText("Convert")
+    tabCraft:SetScript("OnClick", function() if not job then SaveRecipient(); SetMode("convert") end end)
 
     -- recipient
-    local lbl = dlg:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    lbl:SetPoint("TOPLEFT", 16, -36)
-    lbl:SetText("Send to:")
+    recipientLbl = dlg:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    recipientLbl:SetPoint("TOPLEFT", 16, -64)
     recipientBox = CreateFrame("EditBox", nil, dlg, "InputBoxTemplate")
     recipientBox:SetSize(200, 20)
-    recipientBox:SetPoint("LEFT", lbl, "RIGHT", 12, 0)
+    recipientBox:SetPoint("LEFT", recipientLbl, "RIGHT", 12, 0)
     recipientBox:SetAutoFocus(false)
     recipientBox:SetMaxLetters(48)
     recipientBox:SetScript("OnEnterPressed", function(self) SaveRecipient(); self:ClearFocus() end)
@@ -307,14 +350,14 @@ local function BuildDialog()
 
     -- category skips
     local catLbl = dlg:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    catLbl:SetPoint("TOPLEFT", 16, -64)
+    catLbl:SetPoint("TOPLEFT", 16, -92)
     catLbl:SetText("Never mail these categories:")
     for i, c in ipairs(CATEGORIES) do
         local sub, label = c[1], c[2]
         local cb = CreateFrame("CheckButton", nil, dlg, "UICheckButtonTemplate")
         cb:SetSize(22, 22)
         local col, rowN = (i - 1) % 3, math.floor((i - 1) / 3)
-        cb:SetPoint("TOPLEFT", 12 + col * 115, -80 - rowN * 22)
+        cb:SetPoint("TOPLEFT", 12 + col * 115, -108 - rowN * 22)
         local t = cb:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
         t:SetPoint("LEFT", cb, "RIGHT", 2, 0)
         t:SetText(label)
@@ -327,12 +370,11 @@ local function BuildDialog()
     end
 
     -- list
-    local listLbl = dlg:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    listLbl:SetPoint("TOPLEFT", 16, -134)
-    listLbl:SetText("Sell on AH items in your bags (uncheck to keep):")
+    listLbl = dlg:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    listLbl:SetPoint("TOPLEFT", 16, -158)
 
     local scroll = CreateFrame("ScrollFrame", "SellOrCookMailScroll", dlg, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 12, -152)
+    scroll:SetPoint("TOPLEFT", 12, -174)
     scroll:SetPoint("BOTTOMRIGHT", -32, 78)
     scrollChild = CreateFrame("Frame", nil, scroll)
     scrollChild:SetSize(300, 1)
@@ -363,20 +405,18 @@ local function BuildDialog()
     refresh:SetScript("OnClick", function() SetStatus(""); Rebuild() end)
 
     dlg:SetScript("OnShow", function()
-        recipientBox:SetText(SOC.db.mailRecipient or "")
         for _, c in ipairs(CATEGORIES) do
             local cb = dlg["cat" .. c[1]]
             if cb then cb:SetChecked(SOC.db.mailSkipCat[c[1]] and true or false) end
         end
-        SetStatus("")
-        Rebuild()
+        SetMode(mode)
     end)
     dlg:SetScript("OnHide", SaveRecipient)
 end
 
 function SOC.OpenMail()
     if not (MailFrame and MailFrame:IsShown()) then
-        SOC.Print("Open a mailbox first, then use the \"Mail to alt\" button (or /soc mail).")
+        SOC.Print("Open a mailbox first, then use the \"Sell or Cook\" button (or /soc mail).")
         return
     end
     BuildDialog()
@@ -390,12 +430,12 @@ local function EnsureButton()
     btn = CreateFrame("Button", "SellOrCookMailButton", MailFrame, "UIPanelButtonTemplate")
     btn:SetSize(120, 24)
     btn:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 6, -34)
-    btn:SetText("Mail to alt")
+    btn:SetText("Sell or Cook")
     btn:SetScript("OnClick", SOC.OpenMail)
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine("Sell or Cook")
-        GameTooltip:AddLine("Mail everything flagged \"Sell on AH\" to your alt.", 1, 1, 1, true)
+        GameTooltip:AddLine("Mail \"Sell on AH\" items to your alt, or items worth converting to your crafter.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function() GameTooltip:Hide() end)

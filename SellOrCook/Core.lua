@@ -15,6 +15,8 @@ local defaults = {
     staleHours   = 6,      -- price data older than this is flagged in tooltips
     minimap      = { hide = false, angle = 215 },
     mailRecipient = "",    -- alt that receives "Sell on AH" items
+    mailCrafter  = "",     -- crafter that receives "Convert" items
+    mailPostage  = 30,     -- copper per mail; spread across its stacks when amortizing
     mailIgnore   = {},     -- [itemID] = true: never mail this item
     mailSkipCat  = {},     -- [subclassID] = true: never mail this category (5 cloth, 6 leather, 7 ore, 8 cooking, 9 herb)
     skillOverride = nil,   -- for testing: /soc skill 120

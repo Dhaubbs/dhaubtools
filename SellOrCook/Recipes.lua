@@ -165,15 +165,27 @@ function SOC.ProfessionRank(name)
     return nil
 end
 
--- Conversion for an item if the player can do it: returns conversion, net AH value per input item.
+-- Postage share per item: one mail carries up to MAX_ATTACH stacks, so a full mail is split across them.
+function SOC.PostagePerItem(itemID)
+    local postage = SOC.db.mailPostage or 0
+    if postage <= 0 then return 0 end
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local maxStack = select(8, getInfo(itemID)) or 1
+    return postage / (ATTACHMENTS_MAX_SEND or 12) / maxStack
+end
+
+-- Conversion for an item: returns conversion, net AH value per input item after the AH cut and mailing
+-- (input mailed to the crafter, output mailed back to the alt), and the converted item's price record.
+-- The crafter does the work, so the current character's profession is not checked here.
 function SOC.ConversionFor(itemID)
     local c = SOC.Conversions[itemID]
     if not c then return nil end
     local out = SOCPriceData and SOCPriceData[c.out]
     if not out then return nil end
-    local have = SOC.ProfessionRank(c.prof)
-    if not have or have < c.skill then return nil end
-    return c, out.p * (1 - SOC.db.ahCut) * c.outQty / c.inQty
+    local perOut = c.outQty / c.inQty
+    local net = out.p * (1 - SOC.db.ahCut) * perOut
+        - SOC.PostagePerItem(itemID) - SOC.PostagePerItem(c.out) * perOut
+    return c, net, out
 end
 
 SOC.VerdictStyle = {
@@ -200,7 +212,7 @@ function SOC.Evaluate(itemID, skill)
     local price = SOCPriceData and SOCPriceData[itemID]
     if keepNow then return "cook", price end
     if keepSoon then return "later", price end
-    local ahNet = price and price.p * (1 - db.ahCut)
+    local ahNet = price and (price.p * (1 - db.ahCut) - SOC.PostagePerItem(itemID))
     local vendor = SOC.VendorPrice(itemID)
     local conv, convNet = SOC.ConversionFor(itemID)
     if conv and convNet > math.max(ahNet or 0, vendor) then return "convert", price, conv end
