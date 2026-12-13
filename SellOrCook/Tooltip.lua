@@ -1,10 +1,13 @@
 local ADDON, SOC = ...
 
--- Net values carry fractions of a copper (cut and postage), and the coin API only takes whole copper.
+-- Net values can be negative (postage above the item's value) or fractional (AH cut).
+-- The coin API only takes a whole, non-negative copper amount, so the sign is written separately.
 local function Coin(copper)
-    copper = math.floor((copper or 0) + 0.5)
+    copper = copper or 0
+    local sign = copper < -0.5 and "-" or ""
+    copper = math.floor(math.abs(copper) + 0.5)
     local fn = GetCoinTextureString or (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString)
-    return fn and fn(copper) or (copper .. "c")
+    return sign .. (fn and fn(copper) or (copper .. "c"))
 end
 
 local function VendorPrice(itemID)
