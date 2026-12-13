@@ -109,7 +109,7 @@ end
 local function CreateSlot(family)
     local b = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate")
     b:SetSize(PET_SIZE, PET_SIZE)
-    b:RegisterForClicks("AnyUp")
+    b:RegisterForClicks("AnyUp", "AnyDown")
     b.family = family
     b.spell = "Summon " .. family
     b.known = false
@@ -119,12 +119,6 @@ local function CreateSlot(family)
     b.icon:SetAllPoints()
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    -- TEMP debug: remove after diagnosis.
-    b:HookScript("OnClick", function(self, button, down)
-        print("|cff33ff99DHT slot|r " .. b.spell .. " button=" .. tostring(button) .. " down=" .. tostring(down)
-            .. " type=" .. tostring(self:GetAttribute("type")) .. " macro=" .. tostring(self:GetAttribute("macrotext"))
-            .. " combat=" .. tostring(InCombatLockdown()) .. " protected=" .. tostring(self:IsProtected()))
-    end)
     b:SetScript("OnEnter", function(self)
         HoverEnter()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
