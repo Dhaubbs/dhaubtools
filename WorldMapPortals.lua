@@ -131,7 +131,7 @@ local function UpdateReagents()
 end
 
 -- Horizontal icon offset in px per view. Azeroth was tuned to -5; the continents to +1.
-local NUDGE_PX = { [AZEROTH_MAP] = -5, [KALIMDOR_MAP] = 1, [EK_MAP] = 1 }
+local NUDGE_PX = { [AZEROTH_MAP] = -5, [KALIMDOR_MAP] = 6, [EK_MAP] = 6 }
 
 -- Runs while the map is shown. Only re-anchors when the map or canvas size changes.
 local function Reposition()
