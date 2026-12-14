@@ -18,10 +18,6 @@ local CITIES = {
 local TELEPORT_REAGENT = 17031
 local PORTAL_REAGENT = 17032
 
--- TEMP for testing on a warlock: every Teleport button casts Summon Imp (no reagent).
-local TEST_WARLOCK = true
-local TEST_TELEPORT_SPELL = 688
-
 local ICON_SIZE = 30
 local GAP = 2
 local BORDER = 3 -- ring width in px
@@ -42,8 +38,6 @@ local enabled = false
 local canvas, overlay
 local markers = {}
 local lastMapID, lastW, lastH
--- TEMP drag mode (/dhtdrag): drag a capital to move it on the map being shown.
-local dragMode, dragCity, dragMap = false, nil, nil
 
 -- Root options page checkbox; on by default.
 local function mapButtonsEnabled()
@@ -115,17 +109,6 @@ local function CreateSpellButton(parent, city, spellID, kind, reagentID)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    b:RegisterForDrag("LeftButton")
-    b:SetScript("OnDragStart", function()
-        if dragMode then dragCity, dragMap = city, WorldMapFrame:GetMapID() end
-    end)
-    b:SetScript("OnDragStop", function()
-        if not dragCity then return end
-        local v = dragCity.views[dragMap]
-        print("|cff33ff99DHT pos|r " .. dragCity.name .. " map=" .. dragMap .. " x=" .. string.format("%.3f", v[1]) .. " y=" .. string.format("%.3f", v[2]))
-        dragCity, dragMap = nil, nil
-        lastMapID = nil -- re-anchor with the nudge applied
-    end)
     return b
 end
 
@@ -135,9 +118,7 @@ local function BuildMarkers()
         m.frame = CreateFrame("Frame", nil, overlay)
         m.frame:SetSize(ICON_SIZE * 2 + GAP, ICON_SIZE)
         if city.teleport then
-            local teleportID = TEST_WARLOCK and TEST_TELEPORT_SPELL or city.teleport
-            local reagent = not TEST_WARLOCK and TELEPORT_REAGENT or nil
-            m.buttons[#m.buttons + 1] = CreateSpellButton(m.frame, city, teleportID, "Teleport", reagent)
+            m.buttons[#m.buttons + 1] = CreateSpellButton(m.frame, city, city.teleport, "Teleport", TELEPORT_REAGENT)
         end
         if city.portal then
             m.buttons[#m.buttons + 1] = CreateSpellButton(m.frame, city, city.portal, "Portal", PORTAL_REAGENT)
@@ -188,20 +169,6 @@ end
 local function Reposition()
     local mapID = WorldMapFrame:GetMapID()
     local w, h = canvas:GetWidth(), canvas:GetHeight()
-    if dragCity then
-        -- Icon follows the cursor; the stored raw value leaves out the nudge.
-        local nx, ny = WorldMapFrame:GetNormalizedCursorPosition()
-        if nx and dragMap == mapID then
-            dragCity.views[mapID] = { nx - NudgeFor(dragCity, mapID) / w, ny }
-            for _, m in ipairs(markers) do
-                if m.city == dragCity then
-                    m.frame:ClearAllPoints()
-                    m.frame:SetPoint("CENTER", overlay, "TOPLEFT", nx * w, -ny * h)
-                end
-            end
-        end
-        return
-    end
     if mapID == lastMapID and w == lastW and h == lastH then return end
     lastMapID, lastW, lastH = mapID, w, h
     for _, m in ipairs(markers) do
@@ -237,20 +204,6 @@ local function Setup()
     UpdateReagents()
 end
 
--- TEMP: /dhtpos prints the cursor's normalized position on the shown world map, for placing icons.
-SLASH_DHTPOS1 = "/dhtpos"
-SlashCmdList.DHTPOS = function()
-    if not WorldMapFrame or not WorldMapFrame.GetNormalizedCursorPosition then return end
-    local x, y = WorldMapFrame:GetNormalizedCursorPosition()
-    print("|cff33ff99DHT pos|r map=" .. tostring(WorldMapFrame:GetMapID()) .. " x=" .. string.format("%.3f", x or 0) .. " y=" .. string.format("%.3f", y or 0))
-end
-
-SLASH_DHTDRAG1 = "/dhtdrag"
-SlashCmdList.DHTDRAG = function()
-    dragMode = not dragMode
-    print("|cff33ff99DHT|r icon drag " .. (dragMode and "ON" or "OFF"))
-end
-
 local driver = CreateFrame("Frame")
 driver:RegisterEvent("PLAYER_ENTERING_WORLD")
 driver:RegisterEvent("SPELLS_CHANGED")
@@ -259,7 +212,7 @@ driver:RegisterEvent("BAG_UPDATE_DELAYED")
 driver:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_ENTERING_WORLD" and not enabled then
         local _, class = UnitClass("player")
-        if (class == "MAGE" or class == "WARLOCK") and WorldMapFrame then
+        if class == "MAGE" and WorldMapFrame then
             enabled = true
             WorldMapFrame:HookScript("OnShow", Setup)
         end
