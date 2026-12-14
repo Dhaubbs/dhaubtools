@@ -243,7 +243,7 @@ local function Check()
         if unit then
             local _, class = UnitClass(unit)
             local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-            row:SetAttribute("macrotext", "/cast [@" .. unit .. "] " .. SUMMON_SPELL)
+            row:SetAttribute("macrotext", testMode and "/cast Summon Imp" or "/cast [@" .. unit .. "] " .. SUMMON_SPELL) -- TEMP DEBUG
             row.name:SetText(UnitName(unit))
             if color then row.name:SetTextColor(color.r, color.g, color.b) end
         end
