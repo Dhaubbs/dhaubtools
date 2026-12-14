@@ -19,7 +19,7 @@ local PORTAL_REAGENT = 17032
 local TEST_WARLOCK = true
 local TEST_TELEPORT_SPELL = 688
 
-local ICON_SIZE = 16
+local ICON_SIZE = 24
 local GAP = 2
 
 local enabled = false
@@ -170,10 +170,16 @@ local function Setup()
     UpdateReagents()
     -- TEMP debug: remove after diagnosis.
     local mapID = WorldMapFrame:GetMapID()
-    print("|cff33ff99DHT map|r mapID=" .. tostring(mapID) .. " canvas=" .. tostring(canvas:GetWidth()) .. "x" .. tostring(canvas:GetHeight()) .. " overlayShown=" .. tostring(overlay:IsShown()))
+    local mi = C_Map.GetMapInfo(mapID)
+    print("|cff33ff99DHT map|r mapID=" .. tostring(mapID) .. " name=" .. tostring(mi and mi.name) .. " canvas=" .. tostring(canvas:GetWidth()) .. "x" .. tostring(canvas:GetHeight()))
+    for _, k in ipairs(C_Map.GetMapChildrenInfo and C_Map.GetMapChildrenInfo(mapID) or {}) do
+        print("|cff33ff99DHT child|r " .. tostring(k.mapID) .. " " .. tostring(k.name))
+    end
     for _, m in ipairs(markers) do
         local ok, nx, ny = pcall(NormalizedCenter, m.city.map, mapID)
-        print("|cff33ff99DHT map|r " .. m.city.name .. " hasAny=" .. tostring(m.hasAny) .. " ok=" .. tostring(ok) .. " x=" .. tostring(nx) .. " y=" .. tostring(ny) .. " shown=" .. tostring(m.frame:IsShown()))
+        local a, b, c, d = C_Map.GetMapRectOnMap(m.city.map, mapID)
+        local zi = C_Map.GetMapInfo(m.city.map)
+        print("|cff33ff99DHT map|r " .. m.city.name .. " zone=" .. tostring(m.city.map) .. " (" .. tostring(zi and zi.name) .. ") raw=" .. tostring(a) .. "," .. tostring(b) .. "," .. tostring(c) .. "," .. tostring(d) .. " x=" .. tostring(nx) .. " y=" .. tostring(ny) .. " shown=" .. tostring(m.frame:IsShown()))
     end
 end
 
