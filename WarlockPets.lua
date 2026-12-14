@@ -138,6 +138,20 @@ local function HoverLeave()
     end)
 end
 
+-- Hover is counted per slot. A slot that hides under the cursor (after a summon click) does not
+-- always get OnLeave, so OnHide also releases its hover. Otherwise the flyout would stay open.
+local function SlotEnter(b)
+    if b.hovered then return end
+    b.hovered = true
+    HoverEnter()
+end
+
+local function SlotLeave(b)
+    if not b.hovered then return end
+    b.hovered = false
+    HoverLeave()
+end
+
 local function CreateSlot(family)
     local b = CreateFrame("Button", nil, bar, "SecureActionButtonTemplate")
     b:SetSize(PET_SIZE, PET_SIZE)
@@ -148,6 +162,7 @@ local function CreateSlot(family)
     b.p = 0
     b.destX = 0
     b.wantShow = false
+    b.hovered = false
     b:SetAttribute("type", "macro")
     b:SetAttribute("macrotext", "/cast " .. b.spell)
     b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -155,14 +170,17 @@ local function CreateSlot(family)
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     b:SetScript("OnEnter", function(self)
-        HoverEnter()
+        SlotEnter(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Summon " .. family)
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function()
+    b:SetScript("OnLeave", function(self)
         GameTooltip:Hide()
-        HoverLeave()
+        SlotLeave(self)
+    end)
+    b:SetScript("OnHide", function(self)
+        SlotLeave(self)
     end)
     b:Hide()
     return b

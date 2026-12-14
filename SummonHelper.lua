@@ -174,9 +174,8 @@ local function Build()
         local row = CreateFrame("Button", nil, content, "SecureActionButtonTemplate")
         row:SetSize(WIDTH - 12, ROW_HEIGHT - 2)
         row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
-        row:RegisterForClicks("LeftButtonUp")
-        row:SetAttribute("type", "spell")
-        row:SetAttribute("spell", SUMMON_SPELL)
+        row:RegisterForClicks("AnyUp", "AnyDown")
+        row:SetAttribute("type", "macro")
         row:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 
         row.name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
@@ -242,7 +241,7 @@ local function Check()
         if unit then
             local _, class = UnitClass(unit)
             local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-            row:SetAttribute("unit", unit)
+            row:SetAttribute("macrotext", "/cast [@" .. unit .. "] " .. SUMMON_SPELL)
             row.name:SetText(UnitName(unit))
             if color then row.name:SetTextColor(color.r, color.g, color.b) end
         end
