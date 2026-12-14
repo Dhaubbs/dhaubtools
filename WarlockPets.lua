@@ -5,7 +5,7 @@
 
 local _, ns = ...
 
-local PETS = { "Imp", "Voidwalker", "Succubus", "Felhunter", "Felguard" }
+local PETS = { "Imp", "Voidwalker", "Succubus", "Incubus", "Felhunter", "Felguard" }
 local NO_PET_ICON = "Interface\\AddOns\\Dhaubtools\\Media\\warlock-nopet.tga"
 local MAIN_SIZE, PET_SIZE, GAP = 40, 32, 4
 local HIDE_DELAY = 0.1
