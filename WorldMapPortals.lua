@@ -52,10 +52,14 @@ end
 
 -- Centre of a zone map, normalised to the map being shown. Returns nil if it is not on that map.
 local function NormalizedCenter(zoneMapID, shownMapID)
-    local topLeft, bottomRight = C_Map.GetMapRectOnMap(zoneMapID, shownMapID)
-    if not topLeft or not bottomRight then return nil end
-    local x1, y1 = topLeft:GetXY()
-    local x2, y2 = bottomRight:GetXY()
+    local a, b, c, d = C_Map.GetMapRectOnMap(zoneMapID, shownMapID)
+    if not a then return nil end
+    -- This client returns plain numbers (x1, y1, x2, y2); older builds return two vectors.
+    if type(a) == "number" then
+        return (a + c) / 2, (b + d) / 2
+    end
+    local x1, y1 = a:GetXY()
+    local x2, y2 = b:GetXY()
     return (x1 + x2) / 2, (y1 + y2) / 2
 end
 
