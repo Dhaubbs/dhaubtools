@@ -11,7 +11,7 @@ local CITIES = {
     { name = "Undercity",     teleport = 3563,    portal = 11418, views = { [AZEROTH_MAP] = { 0.726, 0.266 }, [EK_MAP] = { 0.426, 0.242 }, [1420] = { 0.615, 0.716 } } }, -- 1420 Tirisfal
     { name = "Orgrimmar",     teleport = 3567,    portal = 11417, views = { [AZEROTH_MAP] = { 0.288, 0.450 }, [KALIMDOR_MAP] = { 0.443, 0.570 }, [1411] = { 0.452, 0.104 }, [1413] = { 0.694, 0.040 } } }, -- 1411 Durotar, 1413 Barrens
     { name = "Thunder Bluff", teleport = 3566,    portal = 11420, views = { [AZEROTH_MAP] = { 0.194, 0.533 }, [KALIMDOR_MAP] = { 0.562, 0.465 }, [1412] = { 0.410, 0.310 }, [1413] = { 0.261, 0.441 } } }, -- 1412 Mulgore, 1413 Barrens
-    { name = "Dalaran",      teleport = 1297659, noNudge = true, views = { [AZEROTH_MAP] = { 0.745, 0.316 }, [EK_MAP] = { 0.462, 0.288 }, [1416] = { 0.168, 0.664 } } }, -- 1416 Alterac
+    { name = "Dalaran",      teleport = 1297659, noNudge = true, views = { [AZEROTH_MAP] = { 0.745, 0.316 }, [EK_MAP] = { 0.462, 0.288 }, [1416] = { 0.168, 0.664 }, [1421] = { 0.828, 0.454 } } }, -- 1416 Alterac, 1421 Silverpine
 }
 
 -- Vanilla-style casts use a reagent: Rune of Teleportation / Rune of Portals.
