@@ -24,6 +24,8 @@ local TEST_TELEPORT_SPELL = 688
 
 local ICON_SIZE = 24
 local GAP = 2
+local BORDER = 2 -- gold ring width in px
+local CIRCLE_MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 
 local enabled = false
 local canvas, overlay
@@ -67,11 +69,31 @@ local function CreateSpellButton(parent, city, spellID, kind, reagentID)
     b.spellID = spellID
     b.reagentID = reagentID
     b.spellName = SpellName(spellID)
+    -- Circular gold ring with the spell icon inset inside it.
+    local ring = b:CreateTexture(nil, "BACKGROUND")
+    ring:SetAllPoints()
+    ring:SetColorTexture(0.85, 0.70, 0.30, 1)
+    local ringMask = b:CreateMaskTexture()
+    ringMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    ringMask:SetAllPoints()
+    ring:AddMaskTexture(ringMask)
+
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetAllPoints()
+    b.icon:SetPoint("TOPLEFT", BORDER, -BORDER)
+    b.icon:SetPoint("BOTTOMRIGHT", -BORDER, BORDER)
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     b.icon:SetTexture(SpellTexture(spellID))
+    local iconMask = b:CreateMaskTexture()
+    iconMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    iconMask:SetPoint("TOPLEFT", BORDER, -BORDER)
+    iconMask:SetPoint("BOTTOMRIGHT", -BORDER, BORDER)
+    b.icon:AddMaskTexture(iconMask)
+
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    local hlMask = b:CreateMaskTexture()
+    hlMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    hlMask:SetAllPoints()
+    b:GetHighlightTexture():AddMaskTexture(hlMask)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(kind .. ": " .. city.name)
