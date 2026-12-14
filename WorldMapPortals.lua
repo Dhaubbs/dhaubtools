@@ -130,7 +130,8 @@ local function UpdateReagents()
     end
 end
 
-local NUDGE_PX = 5
+-- Horizontal icon offset in px per view. Azeroth was tuned to -5; the continents to +1.
+local NUDGE_PX = { [AZEROTH_MAP] = -5, [KALIMDOR_MAP] = 1, [EK_MAP] = 1 }
 
 -- Runs while the map is shown. Only re-anchors when the map or canvas size changes.
 local function Reposition()
@@ -142,7 +143,7 @@ local function Reposition()
         local ok, nx, ny = pcall(LocalPosition, m.city, mapID)
         if ok and nx and m.hasAny then
             m.frame:ClearAllPoints()
-            local dx = m.city.noNudge and 0 or -NUDGE_PX -- measured offset: icons sat 5px right
+            local dx = m.city.noNudge and 0 or (NUDGE_PX[mapID] or 0)
             m.frame:SetPoint("CENTER", overlay, "TOPLEFT", nx * w + dx, -ny * h)
             m.frame:Show()
         else
