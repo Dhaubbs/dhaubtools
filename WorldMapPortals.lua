@@ -2,13 +2,13 @@
 -- Spell IDs and zone map IDs are from memory, except Dalaran's teleport ID, which was supplied.
 
 local CITIES = {
-    { name = "Stormwind",     map = 84,   teleport = 3561,    portal = 10059 },
-    { name = "Ironforge",     map = 87,   teleport = 3562,    portal = 11416 },
-    { name = "Darnassus",     map = 89,   teleport = 3565,    portal = 11419 },
-    { name = "Undercity",     map = 90,   teleport = 3563,    portal = 11418 },
-    { name = "Orgrimmar",     map = 85,   teleport = 3567,    portal = 11417 },
-    { name = "Thunder Bluff", map = 88,   teleport = 3566,    portal = 11420 },
-    { name = "Dalaran",       map = 1416, teleport = 1297659 }, -- Alterac Mountains; no portal
+    { name = "Stormwind",     map = 1453, teleport = 3561,    portal = 10059 },
+    { name = "Ironforge",     map = 1455, teleport = 3562,    portal = 11416 },
+    { name = "Darnassus",     map = 1457, teleport = 3565,    portal = 11419 },
+    { name = "Undercity",     map = 1458, teleport = 3563,    portal = 11418 },
+    { name = "Orgrimmar",     map = 1454, teleport = 3567,    portal = 11417 },
+    { name = "Thunder Bluff", map = 1456, teleport = 3566,    portal = 11420 },
+    { name = "Dalaran",       map = nil,  teleport = 1297659 }, -- zone ID not found yet; no portal
 }
 
 -- Vanilla-style casts use a reagent: Rune of Teleportation / Rune of Portals.
@@ -56,6 +56,7 @@ local function NormalizedCenter(zoneMapID, shownMapID)
     if not a then return nil end
     -- This client returns plain numbers (x1, y1, x2, y2); older builds return two vectors.
     if type(a) == "number" then
+        if c <= a or d <= b then return nil end -- zero-size rect: not on this map
         return (a + c) / 2, (b + d) / 2
     end
     local x1, y1 = a:GetXY()
@@ -141,10 +142,12 @@ local function DebugMap(mapID)
         print("|cff33ff99DHT child|r " .. tostring(k.mapID) .. " " .. tostring(k.name))
     end
     for _, m in ipairs(markers) do
-        local ok, nx, ny = pcall(NormalizedCenter, m.city.map, mapID)
-        local a, b, c, d = C_Map.GetMapRectOnMap(m.city.map, mapID)
-        local zi = C_Map.GetMapInfo(m.city.map)
-        print("|cff33ff99DHT map|r " .. m.city.name .. " zone=" .. tostring(m.city.map) .. " (" .. tostring(zi and zi.name) .. ") raw=" .. tostring(a) .. "," .. tostring(b) .. "," .. tostring(c) .. "," .. tostring(d) .. " x=" .. tostring(nx) .. " y=" .. tostring(ny))
+        if m.city.map then
+            local ok, nx, ny = pcall(NormalizedCenter, m.city.map, mapID)
+            local a, b, c, d = C_Map.GetMapRectOnMap(m.city.map, mapID)
+            local zi = C_Map.GetMapInfo(m.city.map)
+            print("|cff33ff99DHT map|r " .. m.city.name .. " zone=" .. tostring(m.city.map) .. " (" .. tostring(zi and zi.name) .. ") raw=" .. tostring(a) .. "," .. tostring(b) .. "," .. tostring(c) .. "," .. tostring(d) .. " x=" .. tostring(nx) .. " y=" .. tostring(ny))
+        end
     end
 end
 
