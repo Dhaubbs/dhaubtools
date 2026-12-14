@@ -189,6 +189,14 @@ local function Setup()
     UpdateReagents()
 end
 
+-- TEMP: /dhtpos prints the cursor's normalized position on the shown world map, for placing icons.
+SLASH_DHTPOS1 = "/dhtpos"
+SlashCmdList.DHTPOS = function()
+    if not WorldMapFrame or not WorldMapFrame.GetNormalizedCursorPosition then return end
+    local x, y = WorldMapFrame:GetNormalizedCursorPosition()
+    print("|cff33ff99DHT pos|r map=" .. tostring(WorldMapFrame:GetMapID()) .. " x=" .. string.format("%.3f", x or 0) .. " y=" .. string.format("%.3f", y or 0))
+end
+
 local driver = CreateFrame("Frame")
 driver:RegisterEvent("PLAYER_ENTERING_WORLD")
 driver:RegisterEvent("SPELLS_CHANGED")
