@@ -175,7 +175,7 @@ local function Build()
         local row = CreateFrame("Button", nil, content, "SecureActionButtonTemplate")
         row:SetSize(WIDTH - 12, ROW_HEIGHT - 2)
         row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
-        row:RegisterForClicks("AnyUp")  -- one event per click; AnyDown too would cast twice
+        row:RegisterForClicks("AnyUp", "AnyDown")  -- same as the pet buttons, which work
         row:SetAttribute("type", "macro")
         row:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 
