@@ -22,9 +22,9 @@ local PORTAL_REAGENT = 17032
 local TEST_WARLOCK = true
 local TEST_TELEPORT_SPELL = 688
 
-local ICON_SIZE = 24
+local ICON_SIZE = 30
 local GAP = 2
-local BORDER = 2 -- gold ring width in px
+local BORDER = 3 -- bronze ring width in px
 local CIRCLE_MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 
 local enabled = false
@@ -72,7 +72,7 @@ local function CreateSpellButton(parent, city, spellID, kind, reagentID)
     -- Circular gold ring with the spell icon inset inside it.
     local ring = b:CreateTexture(nil, "BACKGROUND")
     ring:SetAllPoints()
-    ring:SetColorTexture(0.85, 0.70, 0.30, 1)
+    ring:SetColorTexture(0.66, 0.45, 0.23, 1)
     local ringMask = b:CreateMaskTexture()
     ringMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     ringMask:SetAllPoints()
@@ -152,8 +152,8 @@ local function UpdateReagents()
     end
 end
 
--- Horizontal icon offset in px per view. Azeroth was tuned to -5; the continents to +1.
-local NUDGE_PX = { [AZEROTH_MAP] = -5, [KALIMDOR_MAP] = 6, [EK_MAP] = 6 }
+-- Horizontal icon offset in px per view. Azeroth was tuned to -5; the continents to +11.
+local NUDGE_PX = { [AZEROTH_MAP] = -5, [KALIMDOR_MAP] = 11, [EK_MAP] = 11 }
 
 -- Runs while the map is shown. Only re-anchors when the map or canvas size changes.
 local function Reposition()
