@@ -24,8 +24,19 @@ local TEST_TELEPORT_SPELL = 688
 
 local ICON_SIZE = 30
 local GAP = 2
-local BORDER = 3 -- bronze ring width in px
+local BORDER = 3 -- ring width in px
 local CIRCLE_MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+
+-- Arcane purple (top) to arcane blue (bottom).
+local function SetArcaneGradient(tex)
+    local r1, g1, b1 = 0.55, 0.25, 0.95
+    local r2, g2, b2 = 0.20, 0.50, 1.00
+    if CreateColor and tex.SetGradient then
+        tex:SetGradient("VERTICAL", CreateColor(r1, g1, b1, 1), CreateColor(r2, g2, b2, 1))
+    elseif tex.SetGradientAlpha then
+        tex:SetGradientAlpha("VERTICAL", r1, g1, b1, 1, r2, g2, b2, 1)
+    end
+end
 
 local enabled = false
 local canvas, overlay
@@ -69,10 +80,11 @@ local function CreateSpellButton(parent, city, spellID, kind, reagentID)
     b.spellID = spellID
     b.reagentID = reagentID
     b.spellName = SpellName(spellID)
-    -- Circular gold ring with the spell icon inset inside it.
+    -- Circular arcane ring with the spell icon inset inside it.
     local ring = b:CreateTexture(nil, "BACKGROUND")
     ring:SetAllPoints()
-    ring:SetColorTexture(0.66, 0.45, 0.23, 1)
+    ring:SetColorTexture(1, 1, 1, 1)
+    SetArcaneGradient(ring)
     local ringMask = b:CreateMaskTexture()
     ringMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     ringMask:SetAllPoints()
@@ -184,6 +196,7 @@ local function Setup()
         if not canvas then return end
         overlay = CreateFrame("Frame", nil, canvas)
         overlay:SetAllPoints(canvas)
+        overlay:SetFrameStrata("DIALOG") -- the map's own art sits above a HIGH-strata overlay
         overlay:SetFrameLevel(canvas:GetFrameLevel() + 20)
         BuildMarkers()
         overlay:SetScript("OnUpdate", Reposition)
