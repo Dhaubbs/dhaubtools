@@ -58,7 +58,7 @@ end
 local function CreateSpellButton(parent, city, spellID, kind, reagentID)
     local b = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
     b:SetSize(ICON_SIZE, ICON_SIZE)
-    b:RegisterForClicks("LeftButtonUp")
+    b:RegisterForClicks("AnyUp", "AnyDown")
     b.spellID = spellID
     b.reagentID = reagentID
     b.spellName = SpellName(spellID)
@@ -158,6 +158,13 @@ local function Setup()
     overlay:SetShown(mapButtonsEnabled())
     UpdateButtons()
     UpdateReagents()
+    -- TEMP debug: remove after diagnosis.
+    local mapID = WorldMapFrame:GetMapID()
+    print("|cff33ff99DHT map|r mapID=" .. tostring(mapID) .. " canvas=" .. tostring(canvas:GetWidth()) .. "x" .. tostring(canvas:GetHeight()) .. " overlayShown=" .. tostring(overlay:IsShown()))
+    for _, m in ipairs(markers) do
+        local ok, nx, ny = pcall(NormalizedCenter, m.city.map, mapID)
+        print("|cff33ff99DHT map|r " .. m.city.name .. " hasAny=" .. tostring(m.hasAny) .. " ok=" .. tostring(ok) .. " x=" .. tostring(nx) .. " y=" .. tostring(ny) .. " shown=" .. tostring(m.frame:IsShown()))
+    end
 end
 
 local driver = CreateFrame("Frame")
