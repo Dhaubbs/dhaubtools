@@ -20,6 +20,7 @@ local minimized = false
 local lastCount = 0
 local checkQueued = false           -- a delayed check after entering a zone is already scheduled
 local checkDeferred = false         -- a check was skipped in combat and runs when combat ends
+local testMode = false              -- TEMP DEBUG: fake row for solo testing
 local roster = {}                   -- party member GUIDs at the last check; a new GUID means someone joined
 
 -- Options page checkbox; on by default.
@@ -211,7 +212,7 @@ end
 -- Builds the list and shows the window only when someone is listed.
 local function Check()
     checkDeferred = false
-    if not summonIndex or not helperEnabled() or not InPartyDungeon() then
+    if not summonIndex or not helperEnabled() or (not testMode and not InPartyDungeon()) then
         dismissed = false
         RosterChanged()
         if frame then frame:Hide() end
@@ -228,7 +229,7 @@ local function Check()
     -- A new party member reopens the window even if the player closed it.
     if RosterChanged() then dismissed = false end
 
-    local list = MembersOutsideDungeon()
+    local list = testMode and { "player" } or MembersOutsideDungeon() -- TEMP DEBUG
     if #list == 0 or dismissed then
         if frame then frame:Hide() end
         return
@@ -265,6 +266,7 @@ local function QueueCheck()
 end
 
 ns.refreshSummonHelper = Check
+ns.summonTest = function() testMode = not testMode; dismissed = false; Check() end -- TEMP DEBUG
 
 local driver = CreateFrame("Frame")
 driver:RegisterEvent("PLAYER_ENTERING_WORLD")

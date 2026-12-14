@@ -155,6 +155,8 @@ SlashCmdList["DHAUBTOOLS"] = function(msg)
         Settings.OpenToCategory(ns.category:GetID())
     elseif cmd == "help" then
         printHelp()
+    elseif cmd == "summontest" then
+        ns.summonTest() -- TEMP DEBUG
     elseif cmd == "totems" then
         Settings.OpenToCategory(ns.classCategory:GetID())
     else
