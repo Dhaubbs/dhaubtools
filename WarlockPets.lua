@@ -10,12 +10,15 @@ local NO_PET_ICON = "Interface\\AddOns\\Dhaubtools\\Media\\warlock-nopet.tga"
 local MAIN_SIZE, PET_SIZE, GAP = 40, 32, 4
 local HIDE_DELAY = 0.1
 local ANIM_TIME = 0.2
+local GLOW_DOTS, GLOW_SPEED = 12, 0.4
 
 local bar
 local slots = {}
 local hovering = 0
 local flyoutOpen = false
 local enabled = false
+local glow
+local hasSacrifice, hasPact = false, false
 local animator = CreateFrame("Frame")
 animator:Hide()
 
@@ -24,7 +27,7 @@ local function petButtonEnabled()
     return DhaubtoolsDB == nil or DhaubtoolsDB.petButton ~= false
 end
 
--- Read-only spellbook scan. Returns a table of summon spell name -> spellbook index.
+-- Read-only spellbook scan. Returns a table of spell name -> spellbook index (summons and talents).
 local SPELL_BANK = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or BOOKTYPE_SPELL
 
 local function KnownSummons()
@@ -107,6 +110,41 @@ local function UpdateMainIcon()
     else
         bar.icon:SetTexture(NO_PET_ICON)
     end
+end
+
+-- True when the player has a buff with this name.
+local function PlayerHasBuff(name)
+    if AuraUtil and AuraUtil.FindAuraByName then
+        return AuraUtil.FindAuraByName(name, "player") ~= nil
+    end
+    for i = 1, 40 do
+        local buff = UnitBuff("player", i)
+        if not buff then return false end
+        if buff == name then return true end
+    end
+    return false
+end
+
+-- Point on the button's border at fraction f (0-1), clockwise from the top-left corner.
+local function PerimeterPoint(f)
+    local s = f * 4 * MAIN_SIZE
+    local side, d = math.floor(s / MAIN_SIZE), s % MAIN_SIZE
+    if side == 0 then return d, 0 end
+    if side == 1 then return MAIN_SIZE, d end
+    if side == 2 then return MAIN_SIZE - d, MAIN_SIZE end
+    return 0, MAIN_SIZE - d
+end
+
+-- Glow while no pet is out. Exception: Demonic Sacrifice without Demonic Pact only
+-- matters while its buff is up, so no glow unless that buff is active.
+local function ShouldGlow()
+    if UnitExists("pet") then return false end
+    if hasSacrifice and not hasPact and not PlayerHasBuff("Demonic Sacrifice") then return false end
+    return true
+end
+
+local function UpdateGlow()
+    if glow then glow:SetShown(ShouldGlow()) end
 end
 
 local function UpdateTooltip()
@@ -193,6 +231,8 @@ local function RefreshKnown()
         b.known = index ~= nil
         if b.known then b.icon:SetTexture(SummonTexture(b.spell, index) or NO_PET_ICON) end
     end
+    hasSacrifice = known["Demonic Sacrifice"] ~= nil
+    hasPact = known["Demonic Pact"] ~= nil
 end
 
 local function SavePosition()
@@ -220,6 +260,27 @@ local function Build()
     bar.icon:SetAllPoints()
     bar.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     bar:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+
+    -- Pixel glow: small dots travelling around the border. Shown only when UpdateGlow says so.
+    glow = CreateFrame("Frame", nil, bar)
+    glow:SetAllPoints(bar)
+    glow:SetFrameLevel(bar:GetFrameLevel() + 5)
+    glow.dots = {}
+    for i = 1, GLOW_DOTS do
+        glow.dots[i] = glow:CreateTexture(nil, "OVERLAY")
+        glow.dots[i]:SetSize(3, 3)
+        glow.dots[i]:SetColorTexture(1, 0.85, 0.2, 1)
+    end
+    glow.phase = 0
+    glow:SetScript("OnUpdate", function(self, elapsed)
+        self.phase = (self.phase + elapsed * GLOW_SPEED) % 1
+        for i, dot in ipairs(self.dots) do
+            local x, y = PerimeterPoint(((i - 1) / GLOW_DOTS + self.phase) % 1)
+            dot:ClearAllPoints()
+            dot:SetPoint("CENTER", self, "TOPLEFT", x, -y)
+        end
+    end)
+    glow:Hide()
 
     bar:SetScript("OnDragStart", function(self)
         flyoutOpen = false
@@ -250,6 +311,7 @@ local function Refresh()
     if not bar then return end
     bar:SetShown(petButtonEnabled())
     UpdateMainIcon()
+    UpdateGlow()
     Layout()
 end
 
@@ -262,6 +324,7 @@ driver:RegisterEvent("PLAYER_ENTERING_WORLD")
 driver:RegisterEvent("SPELLS_CHANGED")
 driver:RegisterEvent("UNIT_PET")
 driver:RegisterEvent("UNIT_PORTRAIT_UPDATE")
+driver:RegisterEvent("UNIT_AURA")
 driver:SetScript("OnEvent", function(_, event, unit)
     if event == "PLAYER_ENTERING_WORLD" and not enabled then
         local _, class = UnitClass("player")
@@ -279,5 +342,7 @@ driver:SetScript("OnEvent", function(_, event, unit)
         Refresh()
     elseif event == "UNIT_PET" and unit == "player" or event == "UNIT_PORTRAIT_UPDATE" and unit == "pet" then
         Refresh()
+    elseif event == "UNIT_AURA" and unit == "player" then
+        UpdateGlow()
     end
 end)
