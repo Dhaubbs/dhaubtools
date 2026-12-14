@@ -1,14 +1,15 @@
 -- Mage only: small Teleport and Portal buttons on each capital on the world map.
--- Spell IDs and zone map IDs are from memory, except Dalaran's teleport ID, which was supplied.
+-- Spell IDs are from memory, except Dalaran's teleport ID, which was supplied.
+-- x, y: measured centre of each capital on the Azeroth world map (normalized).
 
 local CITIES = {
-    { name = "Stormwind",     map = 1453, teleport = 3561,    portal = 10059 },
-    { name = "Ironforge",     map = 1455, teleport = 3562,    portal = 11416 },
-    { name = "Darnassus",     map = 1457, teleport = 3565,    portal = 11419 },
-    { name = "Undercity",     map = 1458, teleport = 3563,    portal = 11418 },
-    { name = "Orgrimmar",     map = 1454, teleport = 3567,    portal = 11417 },
-    { name = "Thunder Bluff", map = 1456, teleport = 3566,    portal = 11420 },
-    { name = "Dalaran",       map = nil,  teleport = 1297659 }, -- zone ID not found yet; no portal
+    { name = "Stormwind",     x = 0.722, y = 0.642, teleport = 3561,    portal = 10059 },
+    { name = "Ironforge",     x = 0.745, y = 0.502, teleport = 3562,    portal = 11416 },
+    { name = "Darnassus",     x = 0.145, y = 0.157, teleport = 3565,    portal = 11419 },
+    { name = "Undercity",     x = 0.726, y = 0.266, teleport = 3563,    portal = 11418 },
+    { name = "Orgrimmar",     x = 0.288, y = 0.450, teleport = 3567,    portal = 11417 },
+    { name = "Thunder Bluff", x = 0.194, y = 0.533, teleport = 3566,    portal = 11420 },
+    { name = "Dalaran",                             teleport = 1297659 }, -- Northrend; not on this map, so no icon
 }
 
 -- Vanilla-style casts use a reagent: Rune of Teleportation / Rune of Portals.
@@ -50,18 +51,19 @@ local function ReagentCount(itemID)
     return GetItemCount(itemID)
 end
 
--- Centre of a zone map, normalised to the map being shown. Returns nil if it is not on that map.
-local function NormalizedCenter(zoneMapID, shownMapID)
-    local a, b, c, d = C_Map.GetMapRectOnMap(zoneMapID, shownMapID)
-    if not a then return nil end
-    -- This client returns plain numbers (x1, y1, x2, y2); older builds return two vectors.
-    if type(a) == "number" then
-        if a == c or b == d then return nil end -- zero-size rect: not on this map
-        return (a + c) / 2, (b + d) / 2
-    end
-    local x1, y1 = a:GetXY()
-    local x2, y2 = b:GetXY()
-    return (x1 + x2) / 2, (y1 + y2) / 2
+-- Capital position normalized to the map being shown. Returns nil if it is not on that map.
+-- Positions are measured on the Azeroth map; other views are converted using the child's rect on it.
+local AZEROTH_MAP = 947
+
+local function LocalPosition(city, shownMapID)
+    if not city.x then return nil end
+    if shownMapID == AZEROTH_MAP then return city.x, city.y end
+    local a, b, c, d = C_Map.GetMapRectOnMap(shownMapID, AZEROTH_MAP)
+    if type(a) ~= "number" or a == c or b == d then return nil end
+    local x = (city.x - a) / (c - a)
+    local y = (city.y - b) / (d - b)
+    if x < 0 or x > 1 or y < 0 or y > 1 then return nil end
+    return x, y
 end
 
 local function CreateSpellButton(parent, city, spellID, kind, reagentID)
@@ -134,32 +136,14 @@ local function UpdateReagents()
     end
 end
 
--- TEMP debug: remove after diagnosis. Prints whenever the displayed map changes.
-local function DebugMap(mapID)
-    local mi = C_Map.GetMapInfo(mapID)
-    print("|cff33ff99DHT map|r mapID=" .. tostring(mapID) .. " name=" .. tostring(mi and mi.name) .. " canvas=" .. tostring(canvas:GetWidth()) .. "x" .. tostring(canvas:GetHeight()))
-    for _, k in ipairs(C_Map.GetMapChildrenInfo and C_Map.GetMapChildrenInfo(mapID) or {}) do
-        print("|cff33ff99DHT child|r " .. tostring(k.mapID) .. " " .. tostring(k.name))
-    end
-    for _, m in ipairs(markers) do
-        if m.city.map then
-            local ok, nx, ny = pcall(NormalizedCenter, m.city.map, mapID)
-            local a, b, c, d = C_Map.GetMapRectOnMap(m.city.map, mapID)
-            local zi = C_Map.GetMapInfo(m.city.map)
-            print("|cff33ff99DHT map|r " .. m.city.name .. " zone=" .. tostring(m.city.map) .. " (" .. tostring(zi and zi.name) .. ") raw=" .. tostring(a) .. "," .. tostring(b) .. "," .. tostring(c) .. "," .. tostring(d) .. " x=" .. tostring(nx) .. " y=" .. tostring(ny))
-        end
-    end
-end
-
 -- Runs while the map is shown. Only re-anchors when the map or canvas size changes.
 local function Reposition()
     local mapID = WorldMapFrame:GetMapID()
     local w, h = canvas:GetWidth(), canvas:GetHeight()
     if mapID == lastMapID and w == lastW and h == lastH then return end
     lastMapID, lastW, lastH = mapID, w, h
-    DebugMap(mapID) -- TEMP
     for _, m in ipairs(markers) do
-        local ok, nx, ny = pcall(NormalizedCenter, m.city.map, mapID)
+        local ok, nx, ny = pcall(LocalPosition, m.city, mapID)
         if ok and nx and m.hasAny then
             m.frame:ClearAllPoints()
             m.frame:SetPoint("CENTER", overlay, "TOPLEFT", nx * w, -ny * h)
