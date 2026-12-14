@@ -9,7 +9,7 @@ local CITIES = {
     { name = "Undercity",     x = 0.726, y = 0.266, teleport = 3563,    portal = 11418 },
     { name = "Orgrimmar",     x = 0.288, y = 0.450, teleport = 3567,    portal = 11417 },
     { name = "Thunder Bluff", x = 0.194, y = 0.533, teleport = 3566,    portal = 11420 },
-    { name = "Dalaran",                             teleport = 1297659 }, -- Northrend; not on this map, so no icon
+    { name = "Dalaran",      x = 0.745, y = 0.316, teleport = 1297659 }, -- in Alterac on this server
 }
 
 -- Vanilla-style casts use a reagent: Rune of Teleportation / Rune of Portals.
