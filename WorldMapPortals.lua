@@ -15,6 +15,10 @@ local CITIES = {
 local TELEPORT_REAGENT = 17031
 local PORTAL_REAGENT = 17032
 
+-- TEMP for testing on a warlock: every Teleport button casts Summon Imp (no reagent).
+local TEST_WARLOCK = true
+local TEST_TELEPORT_SPELL = 688
+
 local ICON_SIZE = 16
 local GAP = 2
 
@@ -83,7 +87,9 @@ local function BuildMarkers()
         m.frame = CreateFrame("Frame", nil, overlay)
         m.frame:SetSize(ICON_SIZE * 2 + GAP, ICON_SIZE)
         if city.teleport then
-            m.buttons[#m.buttons + 1] = CreateSpellButton(m.frame, city, city.teleport, "Teleport", TELEPORT_REAGENT)
+            local teleportID = TEST_WARLOCK and TEST_TELEPORT_SPELL or city.teleport
+            local reagent = not TEST_WARLOCK and TELEPORT_REAGENT or nil
+            m.buttons[#m.buttons + 1] = CreateSpellButton(m.frame, city, teleportID, "Teleport", reagent)
         end
         if city.portal then
             m.buttons[#m.buttons + 1] = CreateSpellButton(m.frame, city, city.portal, "Portal", PORTAL_REAGENT)
@@ -118,7 +124,7 @@ end
 local function UpdateReagents()
     for _, m in ipairs(markers) do
         for _, b in ipairs(m.buttons) do
-            b.icon:SetDesaturated(ReagentCount(b.reagentID) == 0)
+            b.icon:SetDesaturated(b.reagentID ~= nil and ReagentCount(b.reagentID) == 0)
         end
     end
 end
@@ -175,7 +181,7 @@ driver:RegisterEvent("BAG_UPDATE_DELAYED")
 driver:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_ENTERING_WORLD" and not enabled then
         local _, class = UnitClass("player")
-        if class == "MAGE" and WorldMapFrame then
+        if (class == "MAGE" or class == "WARLOCK") and WorldMapFrame then
             enabled = true
             WorldMapFrame:HookScript("OnShow", Setup)
         end
