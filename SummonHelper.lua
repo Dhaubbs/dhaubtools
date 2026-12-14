@@ -186,6 +186,7 @@ local function Build()
         row.pending:SetPoint("RIGHT", -4, 0)
         row.pending:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 
+        row:HookScript("OnClick", function(self) print("[DHT debug] click", self.unit, self:GetAttribute("macrotext")) end) -- TEMP DEBUG
         row:SetScript("OnEnter", ShowRowTooltip)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row:Hide()
@@ -285,4 +286,13 @@ driver:SetScript("OnEvent", function(_, event)
     elseif event == "PLAYER_REGEN_ENABLED" and checkDeferred then
         Check()
     end
+end)
+
+-- TEMPORARY DEBUG (remove after testing): prints the player's cast events.
+local dbg = CreateFrame("Frame")
+for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED" }) do
+    dbg:RegisterUnitEvent(e, "player")
+end
+dbg:SetScript("OnEvent", function(_, event, _, _, spellID)
+    print("[DHT debug]", event, spellID, C_Spell and C_Spell.GetSpellName(spellID))
 end)
