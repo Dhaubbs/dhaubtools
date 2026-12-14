@@ -56,7 +56,7 @@ local function NormalizedCenter(zoneMapID, shownMapID)
     if not a then return nil end
     -- This client returns plain numbers (x1, y1, x2, y2); older builds return two vectors.
     if type(a) == "number" then
-        if c <= a or d <= b then return nil end -- zero-size rect: not on this map
+        if a == c or b == d then return nil end -- zero-size rect: not on this map
         return (a + c) / 2, (b + d) / 2
     end
     local x1, y1 = a:GetXY()
