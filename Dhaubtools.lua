@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- Root options page: Esc > Options > AddOns > Dhaubtools.
--- Each module adds its own subcategory under ns.category, or under ns.classCategory for class options.
+-- Each module adds its own subcategory under ns.category. Class options go on the Class QoL page via ns.CreateClassSection.
 local landing = CreateFrame("Frame")
 local landingTitle = landing:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 landingTitle:SetPoint("TOPLEFT", 16, -16)
@@ -48,7 +48,7 @@ end)
 ns.category = Settings.RegisterCanvasLayoutCategory(landing, "Dhaubtools")
 Settings.RegisterAddOnCategory(ns.category)
 
--- Class QoL: class-specific options. Each class module adds its page under ns.classCategory.
+-- Class QoL: class-specific options. Each class's section shows only for that class.
 local classPanel = CreateFrame("Frame")
 local classTitle = classPanel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 classTitle:SetPoint("TOPLEFT", 16, -16)
@@ -60,14 +60,32 @@ classText:SetWidth(520)
 classText:SetJustifyH("LEFT")
 classText:SetText("Options for specific classes. Only the options for your class do anything.")
 
+local _, playerClass = UnitClass("player")
+local classesWithOptions = { SHAMAN = true, WARLOCK = true, MAGE = true }
+
+-- Container for one class's options on this page. Hidden unless the player is that class.
+function ns.CreateClassSection(token)
+    local section = CreateFrame("Frame", nil, classPanel)
+    section:SetPoint("TOPLEFT", classText, "BOTTOMLEFT", 0, -12)
+    section:SetPoint("BOTTOMRIGHT", classPanel)
+    section:SetShown(playerClass == token)
+    return section
+end
+
+local comingSoon = classPanel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+comingSoon:SetPoint("TOPLEFT", classText, "BOTTOMLEFT", 0, -20)
+comingSoon:SetText("Coming soon!")
+comingSoon:SetShown(not classesWithOptions[playerClass])
+
 -- Mage world-map Teleport/Portal buttons (WorldMapPortals.lua). On by default.
 local function mapButtonsEnabled()
     return DhaubtoolsDB == nil or DhaubtoolsDB.mapPortals ~= false
 end
 
-local mapButtonsCheck = CreateFrame("CheckButton", "DhaubtoolsMapButtonsCheck", classPanel, "UICheckButtonTemplate")
-mapButtonsCheck:SetPoint("TOPLEFT", classText, "BOTTOMLEFT", -4, -20)
-local mapButtonsLabel = classPanel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+local mageSection = ns.CreateClassSection("MAGE")
+local mapButtonsCheck = CreateFrame("CheckButton", "DhaubtoolsMapButtonsCheck", mageSection, "UICheckButtonTemplate")
+mapButtonsCheck:SetPoint("TOPLEFT", -4, -8)
+local mapButtonsLabel = mageSection:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 mapButtonsLabel:SetPoint("LEFT", mapButtonsCheck, "RIGHT", 4, 0)
 mapButtonsLabel:SetText("Show Teleport and Portal buttons on the world map (mage)")
 mapButtonsCheck:SetScript("OnClick", function(self)
@@ -80,9 +98,10 @@ local function petButtonEnabled()
     return DhaubtoolsDB == nil or DhaubtoolsDB.petButton ~= false
 end
 
-local petButtonCheck = CreateFrame("CheckButton", "DhaubtoolsPetButtonCheck", classPanel, "UICheckButtonTemplate")
-petButtonCheck:SetPoint("TOPLEFT", mapButtonsCheck, "BOTTOMLEFT", 0, -8)
-local petButtonLabel = classPanel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+local warlockSection = ns.CreateClassSection("WARLOCK")
+local petButtonCheck = CreateFrame("CheckButton", "DhaubtoolsPetButtonCheck", warlockSection, "UICheckButtonTemplate")
+petButtonCheck:SetPoint("TOPLEFT", -4, -8)
+local petButtonLabel = warlockSection:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 petButtonLabel:SetPoint("LEFT", petButtonCheck, "RIGHT", 4, 0)
 petButtonLabel:SetText("Show the warlock pet button (warlock)")
 petButtonCheck:SetScript("OnClick", function(self)
@@ -96,9 +115,9 @@ local function summonHelperEnabled()
     return DhaubtoolsDB == nil or DhaubtoolsDB.summonHelper ~= false
 end
 
-local summonHelperCheck = CreateFrame("CheckButton", "DhaubtoolsSummonHelperCheck", classPanel, "UICheckButtonTemplate")
+local summonHelperCheck = CreateFrame("CheckButton", "DhaubtoolsSummonHelperCheck", warlockSection, "UICheckButtonTemplate")
 summonHelperCheck:SetPoint("TOPLEFT", petButtonCheck, "BOTTOMLEFT", 0, -8)
-local summonHelperLabel = classPanel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+local summonHelperLabel = warlockSection:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 summonHelperLabel:SetPoint("LEFT", summonHelperCheck, "RIGHT", 4, 0)
 summonHelperLabel:SetText("Show the summoning helper in dungeons (warlock)")
 summonHelperCheck:SetScript("OnClick", function(self)
@@ -121,7 +140,7 @@ local function printHelp()
     print("|cff33ff99Dhaubtools|r commands:")
     print("  /dht - open the options (Esc > Options > AddOns > Dhaubtools)")
     print("  /dht help - show this list")
-    print("  /dht totems - open Totem Timers options")
+    print("  /dht totems - open Class QoL (Totem Timers for shamans)")
     print("  /dht mail - open the Sell or Cook mail helper")
     print("  /dht price | cooking | skillup | verdict | autoscan - toggle a Sell or Cook display option")
     print("  /dht scan | recipes | status | debug - Sell or Cook checks")
@@ -137,7 +156,7 @@ SlashCmdList["DHAUBTOOLS"] = function(msg)
     elseif cmd == "help" then
         printHelp()
     elseif cmd == "totems" then
-        ns.OpenTotemOptions()
+        Settings.OpenToCategory(ns.classCategory:GetID())
     else
         SOC.RunCommand(msg)
     end

@@ -1,7 +1,7 @@
 -- Shaman totem timers: one bar per totem element, shown only while that totem is up.
 -- Each bar drains as the totem's remaining duration runs out.
 -- Bars can be vertical (side by side) or horizontal (stacked).
--- Configure in Esc > Options > AddOns > Dhaubtools > Totem Timers (or type /dht totems).
+-- Configure in Esc > Options > AddOns > Dhaubtools > Class QoL (or type /dht totems).
 -- Unlocking the bars lets you drag them to move, or drag the corner grip to resize.
 
 local _, ns = ...
@@ -163,8 +163,8 @@ if classToken == "SHAMAN" then
     layoutBars()
     setUnlocked(false)
 
-    -- Options page: Esc > Options > AddOns > Dhaubtools > Totem Timers
-    local panel = CreateFrame("Frame")
+    -- Options: the Class QoL page, shown only to shamans
+    local panel = ns.CreateClassSection("SHAMAN")
     local syncing = false
 
     local heading = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
@@ -260,8 +260,6 @@ if classToken == "SHAMAN" then
     end
     panel:SetScript("OnShow", refreshOptions)
 
-    local category = Settings.RegisterCanvasLayoutSubcategory(ns.classCategory, panel, "Totem Timers")
-
     local updater = CreateFrame("Frame")
     updater:SetScript("OnUpdate", function()
         local now = GetTime()
@@ -295,8 +293,4 @@ if classToken == "SHAMAN" then
             restoreState()
         end
     end)
-
-    ns.OpenTotemOptions = function()
-        Settings.OpenToCategory(category:GetID())
-    end
 end
