@@ -42,6 +42,8 @@ local enabled = false
 local canvas, overlay
 local markers = {}
 local lastMapID, lastW, lastH
+-- TEMP drag mode (/dhtdrag): drag a capital to move it on the map being shown.
+local dragMode, dragCity, dragMap = false, nil, nil
 
 -- Root options page checkbox; on by default.
 local function mapButtonsEnabled()
@@ -113,6 +115,17 @@ local function CreateSpellButton(parent, city, spellID, kind, reagentID)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:RegisterForDrag("LeftButton")
+    b:SetScript("OnDragStart", function()
+        if dragMode then dragCity, dragMap = city, WorldMapFrame:GetMapID() end
+    end)
+    b:SetScript("OnDragStop", function()
+        if not dragCity then return end
+        local v = dragCity.views[dragMap]
+        print("|cff33ff99DHT pos|r " .. dragCity.name .. " map=" .. dragMap .. " x=" .. string.format("%.3f", v[1]) .. " y=" .. string.format("%.3f", v[2]))
+        dragCity, dragMap = nil, nil
+        lastMapID = nil -- re-anchor with the nudge applied
+    end)
     return b
 end
 
@@ -167,17 +180,35 @@ end
 -- Horizontal icon offset in px per view. Azeroth was tuned to -5; the continents to +11.
 local NUDGE_PX = { [AZEROTH_MAP] = -5, [KALIMDOR_MAP] = 11, [EK_MAP] = 11 }
 
+local function NudgeFor(city, mapID)
+    return city.noNudge and 0 or (NUDGE_PX[mapID] or 0)
+end
+
 -- Runs while the map is shown. Only re-anchors when the map or canvas size changes.
 local function Reposition()
     local mapID = WorldMapFrame:GetMapID()
     local w, h = canvas:GetWidth(), canvas:GetHeight()
+    if dragCity then
+        -- Icon follows the cursor; the stored raw value leaves out the nudge.
+        local nx, ny = WorldMapFrame:GetNormalizedCursorPosition()
+        if nx and dragMap == mapID then
+            dragCity.views[mapID] = { nx - NudgeFor(dragCity, mapID) / w, ny }
+            for _, m in ipairs(markers) do
+                if m.city == dragCity then
+                    m.frame:ClearAllPoints()
+                    m.frame:SetPoint("CENTER", overlay, "TOPLEFT", nx * w, -ny * h)
+                end
+            end
+        end
+        return
+    end
     if mapID == lastMapID and w == lastW and h == lastH then return end
     lastMapID, lastW, lastH = mapID, w, h
     for _, m in ipairs(markers) do
         local ok, nx, ny = pcall(LocalPosition, m.city, mapID)
         if ok and nx and m.hasAny then
             m.frame:ClearAllPoints()
-            local dx = m.city.noNudge and 0 or (NUDGE_PX[mapID] or 0)
+            local dx = NudgeFor(m.city, mapID)
             m.frame:SetPoint("CENTER", overlay, "TOPLEFT", nx * w + dx, -ny * h)
             m.frame:Show()
         else
@@ -212,6 +243,12 @@ SlashCmdList.DHTPOS = function()
     if not WorldMapFrame or not WorldMapFrame.GetNormalizedCursorPosition then return end
     local x, y = WorldMapFrame:GetNormalizedCursorPosition()
     print("|cff33ff99DHT pos|r map=" .. tostring(WorldMapFrame:GetMapID()) .. " x=" .. string.format("%.3f", x or 0) .. " y=" .. string.format("%.3f", y or 0))
+end
+
+SLASH_DHTDRAG1 = "/dhtdrag"
+SlashCmdList.DHTDRAG = function()
+    dragMode = not dragMode
+    print("|cff33ff99DHT|r icon drag " .. (dragMode and "ON" or "OFF"))
 end
 
 local driver = CreateFrame("Frame")
