@@ -9,7 +9,7 @@ local CITIES = {
     { name = "Undercity",     x = 0.726, y = 0.266, teleport = 3563,    portal = 11418 },
     { name = "Orgrimmar",     x = 0.288, y = 0.450, teleport = 3567,    portal = 11417 },
     { name = "Thunder Bluff", x = 0.194, y = 0.533, teleport = 3566,    portal = 11420 },
-    { name = "Dalaran",      x = 0.745, y = 0.316, teleport = 1297659 }, -- in Alterac on this server
+    { name = "Dalaran",      x = 0.745, y = 0.316, teleport = 1297659, noNudge = true }, -- in Alterac on this server
 }
 
 -- Vanilla-style casts use a reagent: Rune of Teleportation / Rune of Portals.
@@ -136,6 +136,8 @@ local function UpdateReagents()
     end
 end
 
+local NUDGE_PX = 5
+
 -- Runs while the map is shown. Only re-anchors when the map or canvas size changes.
 local function Reposition()
     local mapID = WorldMapFrame:GetMapID()
@@ -146,7 +148,8 @@ local function Reposition()
         local ok, nx, ny = pcall(LocalPosition, m.city, mapID)
         if ok and nx and m.hasAny then
             m.frame:ClearAllPoints()
-            m.frame:SetPoint("CENTER", overlay, "TOPLEFT", nx * w, -ny * h)
+            local dx = m.city.noNudge and 0 or -NUDGE_PX -- measured offset: icons sat 5px right
+            m.frame:SetPoint("CENTER", overlay, "TOPLEFT", nx * w + dx, -ny * h)
             m.frame:Show()
         else
             m.frame:Hide()
