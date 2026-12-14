@@ -10,7 +10,7 @@ local NO_PET_ICON = "Interface\\AddOns\\Dhaubtools\\Media\\warlock-nopet.tga"
 local MAIN_SIZE, PET_SIZE, GAP = 40, 32, 4
 local HIDE_DELAY = 0.1
 local ANIM_TIME = 0.2
-local GLOW_DOTS, GLOW_SPEED = 12, 0.4
+local GLOW_DOTS, GLOW_SPEED = 12, 0.2
 
 local bar
 local slots = {}
@@ -268,7 +268,7 @@ local function Build()
     glow.dots = {}
     for i = 1, GLOW_DOTS do
         glow.dots[i] = glow:CreateTexture(nil, "OVERLAY")
-        glow.dots[i]:SetSize(3, 3)
+        glow.dots[i]:SetSize(2, 2)
         glow.dots[i]:SetColorTexture(1, 0.85, 0.2, 1)
     end
     glow.phase = 0
