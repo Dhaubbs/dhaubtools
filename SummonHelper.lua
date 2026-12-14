@@ -20,7 +20,6 @@ local minimized = false
 local lastCount = 0
 local checkQueued = false           -- a delayed check after entering a zone is already scheduled
 local checkDeferred = false         -- a check was skipped in combat and runs when combat ends
-local testMode = false              -- TEMP DEBUG: fake row for solo testing
 local roster = {}                   -- party member GUIDs at the last check; a new GUID means someone joined
 
 -- Options page checkbox; on by default.
@@ -187,7 +186,6 @@ local function Build()
         row.pending:SetPoint("RIGHT", -4, 0)
         row.pending:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 
-        row:HookScript("OnClick", function(self) print("[DHT debug] click", self.unit, self:GetAttribute("macrotext")) end) -- TEMP DEBUG
         row:SetScript("OnEnter", ShowRowTooltip)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row:Hide()
@@ -212,7 +210,7 @@ end
 -- Builds the list and shows the window only when someone is listed.
 local function Check()
     checkDeferred = false
-    if not summonIndex or not helperEnabled() or (not testMode and not InPartyDungeon()) then
+    if not summonIndex or not helperEnabled() or not InPartyDungeon() then
         dismissed = false
         RosterChanged()
         if frame then frame:Hide() end
@@ -229,7 +227,7 @@ local function Check()
     -- A new party member reopens the window even if the player closed it.
     if RosterChanged() then dismissed = false end
 
-    local list = testMode and { "player" } or MembersOutsideDungeon() -- TEMP DEBUG
+    local list = MembersOutsideDungeon()
     if #list == 0 or dismissed then
         if frame then frame:Hide() end
         return
@@ -243,7 +241,7 @@ local function Check()
         if unit then
             local _, class = UnitClass(unit)
             local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
-            row:SetAttribute("macrotext", testMode and "/cast Summon Imp" or "/cast [@" .. unit .. "] " .. SUMMON_SPELL) -- TEMP DEBUG
+            row:SetAttribute("macrotext", "/cast [@" .. unit .. "] " .. SUMMON_SPELL)
             row.name:SetText(UnitName(unit))
             if color then row.name:SetTextColor(color.r, color.g, color.b) end
         end
@@ -266,7 +264,6 @@ local function QueueCheck()
 end
 
 ns.refreshSummonHelper = Check
-ns.summonTest = function() testMode = not testMode; dismissed = false; Check() end -- TEMP DEBUG
 
 local driver = CreateFrame("Frame")
 driver:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -288,13 +285,4 @@ driver:SetScript("OnEvent", function(_, event)
     elseif event == "PLAYER_REGEN_ENABLED" and checkDeferred then
         Check()
     end
-end)
-
--- TEMPORARY DEBUG (remove after testing): prints the player's cast events.
-local dbg = CreateFrame("Frame")
-for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED" }) do
-    dbg:RegisterUnitEvent(e, "player")
-end
-dbg:SetScript("OnEvent", function(_, event, _, _, spellID)
-    print("[DHT debug]", event, spellID, C_Spell and C_Spell.GetSpellName(spellID))
 end)
