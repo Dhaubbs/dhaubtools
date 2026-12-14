@@ -1,4 +1,4 @@
--- Mage only: small Teleport and Portal buttons on each capital on the world map.
+-- Mage only: one icon per capital on the world map. Click casts Teleport, Shift+click casts Portal.
 -- Spell IDs are from memory, except Dalaran's teleport ID, which was supplied.
 -- views: measured centre of each capital (normalized) on the map views it appears on.
 -- Capitals show on Azeroth, their continent, and the zone maps listed here (not on other zones).
@@ -69,13 +69,12 @@ local function LocalPosition(city, shownMapID)
     return p[1], p[2]
 end
 
-local function CreateSpellButton(parent, city, spellID, kind, reagentID)
+local function CreateCityButton(parent, city)
     local b = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
     b:SetSize(ICON_SIZE, ICON_SIZE)
     b:RegisterForClicks("AnyUp", "AnyDown")
-    b.spellID = spellID
-    b.reagentID = reagentID
-    b.spellName = SpellName(spellID)
+    b.teleportName = SpellName(city.teleport)
+    b.portalName = city.portal and SpellName(city.portal)
     -- Circular arcane ring with the spell icon inset inside it.
     local ring = b:CreateTexture(nil, "BACKGROUND")
     ring:SetAllPoints()
@@ -90,7 +89,7 @@ local function CreateSpellButton(parent, city, spellID, kind, reagentID)
     b.icon:SetPoint("TOPLEFT", BORDER, -BORDER)
     b.icon:SetPoint("BOTTOMRIGHT", -BORDER, BORDER)
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    b.icon:SetTexture(SpellTexture(spellID))
+    b.icon:SetTexture(SpellTexture(city.teleport))
     local iconMask = b:CreateMaskTexture()
     iconMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     iconMask:SetPoint("TOPLEFT", BORDER, -BORDER)
@@ -102,10 +101,13 @@ local function CreateSpellButton(parent, city, spellID, kind, reagentID)
     hlMask:SetTexture(CIRCLE_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     hlMask:SetAllPoints()
     b:GetHighlightTexture():AddMaskTexture(hlMask)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(kind .. ": " .. city.name)
-        GameTooltip:AddLine(self.spellName or "", 0.8, 0.8, 0.8)
+    b:SetScript("OnEnter", function()
+        GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+        GameTooltip:SetText(city.name)
+        GameTooltip:AddLine("Click: Teleport", 0.8, 0.8, 0.8)
+        if city.portal and IsKnown(city.portal) then
+            GameTooltip:AddLine("Shift+click: Portal", 0.8, 0.8, 0.8)
+        end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -114,15 +116,11 @@ end
 
 local function BuildMarkers()
     for _, city in ipairs(CITIES) do
-        local m = { city = city, buttons = {} }
+        local m = { city = city }
         m.frame = CreateFrame("Frame", nil, overlay)
-        m.frame:SetSize(ICON_SIZE * 2 + GAP, ICON_SIZE)
-        if city.teleport then
-            m.buttons[#m.buttons + 1] = CreateSpellButton(m.frame, city, city.teleport, "Teleport", TELEPORT_REAGENT)
-        end
-        if city.portal then
-            m.buttons[#m.buttons + 1] = CreateSpellButton(m.frame, city, city.portal, "Portal", PORTAL_REAGENT)
-        end
+        m.frame:SetSize(ICON_SIZE * 2 + GAP, ICON_SIZE) -- icon sits where the old Teleport button was, so positions still match
+        m.button = CreateCityButton(m.frame, city)
+        m.button:SetPoint("LEFT", m.frame, "LEFT", 0, 0)
         markers[#markers + 1] = m
     end
 end
@@ -132,29 +130,23 @@ end
 local function UpdateButtons()
     if InCombatLockdown() then return end
     for _, m in ipairs(markers) do
-        local x = 0
-        for _, b in ipairs(m.buttons) do
-            local known = IsKnown(b.spellID)
-            b:SetShown(known)
-            if known then
-                b:SetAttribute("type", "spell")
-                b:SetAttribute("spell", b.spellName)
-                b:ClearAllPoints()
-                b:SetPoint("LEFT", m.frame, "LEFT", x, 0)
-                x = x + ICON_SIZE + GAP
-            end
-        end
-        m.hasAny = x > 0
+        local b, city = m.button, m.city
+        local tele = IsKnown(city.teleport)
+        local port = city.portal ~= nil and IsKnown(city.portal)
+        b:SetAttribute("type1", tele and "spell" or nil)
+        b:SetAttribute("spell1", tele and b.teleportName or nil)
+        b:SetAttribute("shift-type1", port and "spell" or nil)
+        b:SetAttribute("shift-spell1", port and b.portalName or nil)
+        m.hasAny = tele or port
+        b:SetShown(m.hasAny)
     end
     lastMapID = nil -- force a reposition on the next frame
 end
 
--- Greys out a button when the player has none of its reagent. Safe in combat.
+-- Greys the icon when the Teleport reagent is missing (the default click). Safe in combat.
 local function UpdateReagents()
     for _, m in ipairs(markers) do
-        for _, b in ipairs(m.buttons) do
-            b.icon:SetDesaturated(b.reagentID ~= nil and ReagentCount(b.reagentID) == 0)
-        end
+        m.button.icon:SetDesaturated(ReagentCount(TELEPORT_REAGENT) == 0)
     end
 end
 
