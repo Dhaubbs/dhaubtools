@@ -301,6 +301,7 @@ local function BuildReport()
     local function V(msg) verdicts[#verdicts + 1] = msg end
 
     L("== DHT WorldMapPortals diagnostics ==")
+    L("Paste this whole report to the coding assistant. Read the VERDICT section first.")
     L("build:", Try(GetBuildInfo))
     L("class:", select(2, UnitClass("player")), "enabled:", enabled, "WorldMapFrame:", WorldMapFrame ~= nil,
         "setupRuns:", setupRuns, "combat:", InCombatLockdown())
