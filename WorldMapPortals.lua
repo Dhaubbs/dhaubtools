@@ -48,24 +48,61 @@ local function SpellName(spellID)
     return C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID)
 end
 
--- Spellbook lookup by name, the same way WarlockPets finds its summons.
+-- Known spells by name -> spellID, read from the spellbook. Mage teleports/portals can sit
+-- inside Teleport/Portal flyouts, and Forever may use its own spell IDs (see Dalaran), so
+-- matching only the classic IDs is not enough.
 local SPELL_BANK = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or BOOKTYPE_SPELL
-local function InSpellbook(name)
-    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
-        local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
-        for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
-            if C_SpellBook.GetSpellBookItemName(i, SPELL_BANK) == name then return true end
-        end
-    end
-    return false
+local ITEM_TYPE = Enum and Enum.SpellBookItemType or {}
+local knownByName = {}
+
+local function AddKnown(spellID)
+    local name = spellID and spellID ~= 0 and SpellName(spellID)
+    if name then knownByName[name] = spellID end
 end
 
-local function IsKnown(spellID)
-    if IsPlayerSpell and IsPlayerSpell(spellID) then return true end
-    if IsSpellKnown and IsSpellKnown(spellID) then return true end
-    local name = SpellName(spellID)
-    return name ~= nil and InSpellbook(name)
+local function ScanFlyout(flyoutID)
+    if not (GetFlyoutInfo and GetFlyoutSlotInfo) then return end
+    local _, _, numSlots = GetFlyoutInfo(flyoutID)
+    for slot = 1, numSlots or 0 do
+        local spellID, overrideID, isKnown = GetFlyoutSlotInfo(flyoutID, slot)
+        if isKnown then
+            AddKnown(spellID)
+            if overrideID and overrideID ~= spellID then AddKnown(overrideID) end
+        end
+    end
 end
+
+local function ScanSpellbook()
+    wipe(knownByName)
+    if not (C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines) then return end
+    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+        local skill = C_SpellBook.GetSpellBookSkillLineInfo(line)
+        if skill then
+            for i = skill.itemIndexOffset + 1, skill.itemIndexOffset + skill.numSpellBookItems do
+                local info = C_SpellBook.GetSpellBookItemInfo and C_SpellBook.GetSpellBookItemInfo(i, SPELL_BANK)
+                if info then
+                    if info.itemType == ITEM_TYPE.Flyout then
+                        ScanFlyout(info.actionID)
+                    elseif info.itemType == ITEM_TYPE.Spell then -- skips FutureSpell (not learned yet)
+                        AddKnown(info.spellID or info.actionID)
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- Returns the spellID the player actually knows for this teleport/portal, or nil.
+local function Resolve(spellID, fallbackName)
+    if not spellID then return nil end
+    if IsPlayerSpell and IsPlayerSpell(spellID) then return spellID end
+    if IsSpellKnown and IsSpellKnown(spellID) then return spellID end
+    local name = SpellName(spellID)
+    return (name and knownByName[name]) or knownByName[fallbackName]
+end
+
+local function KnownTeleport(city) return Resolve(city.teleport, "Teleport: " .. city.name) end
+local function KnownPortal(city) return Resolve(city.portal, "Portal: " .. city.name) end
 
 local function SpellTexture(spellID)
     return C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID)
@@ -87,8 +124,6 @@ local function CreateCityButton(parent, city)
     local b = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
     b:SetSize(ICON_SIZE, ICON_SIZE)
     b:RegisterForClicks("AnyUp", "AnyDown")
-    b.teleportName = SpellName(city.teleport)
-    b.portalName = city.portal and SpellName(city.portal)
     -- Circular arcane ring with the spell icon inset inside it.
     local ring = b:CreateTexture(nil, "BACKGROUND")
     ring:SetAllPoints()
@@ -119,7 +154,7 @@ local function CreateCityButton(parent, city)
         GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
         GameTooltip:SetText(city.name)
         GameTooltip:AddLine("Click: Teleport", 0.8, 0.8, 0.8)
-        if city.portal and IsKnown(city.portal) then
+        if KnownPortal(city) then
             GameTooltip:AddLine("Shift+click: Portal", 0.8, 0.8, 0.8)
         end
         GameTooltip:Show()
@@ -143,15 +178,18 @@ end
 -- so this is skipped then and re-run on PLAYER_REGEN_ENABLED.
 local function UpdateButtons()
     if InCombatLockdown() then return end
+    ScanSpellbook()
     for _, m in ipairs(markers) do
         local b, city = m.button, m.city
-        local tele = IsKnown(city.teleport)
-        local port = city.portal ~= nil and IsKnown(city.portal)
+        local tele = KnownTeleport(city)
+        local port = KnownPortal(city)
         b:SetAttribute("type1", tele and "spell" or nil)
-        b:SetAttribute("spell1", tele and b.teleportName or nil)
+        b:SetAttribute("spell1", tele and SpellName(tele) or nil)
         b:SetAttribute("shift-type1", port and "spell" or nil)
-        b:SetAttribute("shift-spell1", port and b.portalName or nil)
-        m.hasAny = tele or port
+        b:SetAttribute("shift-spell1", port and SpellName(port) or nil)
+        local tex = (tele or port) and SpellTexture(tele or port)
+        if tex then b.icon:SetTexture(tex) end
+        m.hasAny = (tele or port) ~= nil
         b:SetShown(m.hasAny)
     end
     lastMapID = nil -- force a reposition on the next frame
