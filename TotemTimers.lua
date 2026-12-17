@@ -28,7 +28,6 @@ local classToken = select(2, UnitClass("player"))
 if classToken == "SHAMAN" then
     local horizontal = false
     local unlocked = false
-    local barLength = VERTICAL_SIZE[2] -- length of each bar along its fill direction
 
     local function defaultSize()
         local size = horizontal and HORIZONTAL_SIZE or VERTICAL_SIZE
@@ -64,9 +63,12 @@ if classToken == "SHAMAN" then
         background:SetTexture(WHITE_TEXTURE)
         background:SetVertexColor(0, 0, 0, 0.6)
 
-        local fill = bar:CreateTexture(nil, "ARTWORK")
-        fill:SetTexture(WHITE_TEXTURE)
-        fill:SetVertexColor(unpack(slot.color))
+        -- StatusBar so the game can drain it from GetTotemDuration, which works in combat
+        local fill = CreateFrame("StatusBar", nil, bar)
+        fill:SetStatusBarTexture(WHITE_TEXTURE)
+        fill:SetStatusBarColor(unpack(slot.color))
+        fill:SetMinMaxValues(0, 1)
+        fill:SetAllPoints(bar)
 
         slot.bar = bar
         slot.fill = fill
@@ -80,24 +82,18 @@ if classToken == "SHAMAN" then
 
         for i, slot in ipairs(SLOTS) do
             slot.bar:ClearAllPoints()
-            slot.fill:ClearAllPoints()
 
+            slot.fill:SetOrientation(horizontal and "HORIZONTAL" or "VERTICAL")
             if horizontal then
                 local barHeight = (height - (count - 1) * SPACING) / count
                 slot.bar:SetSize(width, barHeight)
                 slot.bar:SetPoint("TOPLEFT", container, "TOPLEFT", 0, -(i - 1) * (barHeight + SPACING))
-                slot.fill:SetPoint("TOPLEFT")
-                slot.fill:SetPoint("BOTTOMLEFT")
             else
                 local barWidth = (width - (count - 1) * SPACING) / count
                 slot.bar:SetSize(barWidth, height)
                 slot.bar:SetPoint("LEFT", container, "LEFT", (i - 1) * (barWidth + SPACING), 0)
-                slot.fill:SetPoint("BOTTOMLEFT")
-                slot.fill:SetPoint("BOTTOMRIGHT")
             end
         end
-
-        barLength = horizontal and width or height
     end
 
     local function saveState()
@@ -265,26 +261,24 @@ if classToken == "SHAMAN" then
         local now = GetTime()
 
         for i, slot in ipairs(SLOTS) do
-            local haveTotem, _, startTime, duration = GetTotemInfo(i)
-            -- In combat the game returns secret values here, and addon code may not test or
-            -- compute with them. Hide the bar instead of erroring every frame.
-            local secret = issecretvalue and (issecretvalue(haveTotem) or issecretvalue(startTime) or issecretvalue(duration))
-            -- An empty totem slot can report a duration of 0, so only a running totem counts
-            local fraction = 0
-            if not secret and haveTotem and duration and duration > 0 then
-                fraction = math.min(((startTime or 0) + duration - now) / duration, 1)
+            -- The drain comes from the game's secret-safe duration, so it also works in combat
+            if GetTotemDuration then
+                slot.fill:SetTimerDuration(GetTotemDuration(i),
+                    Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.Immediate,
+                    Enum.StatusBarTimerDirection and Enum.StatusBarTimerDirection.RemainingTime)
             end
 
-            if fraction > 0 then
-                if horizontal then
-                    slot.fill:SetWidth(barLength * fraction)
-                else
-                    slot.fill:SetHeight(barLength * fraction)
-                end
-                slot.bar:Show()
-            else
-                slot.bar:Hide()
+            -- In combat GetTotemInfo returns secret values that addon code can't test, so the
+            -- bar stays shown there. Out of combat, a bar shows only while its totem is up.
+            local haveTotem, _, startTime, duration = GetTotemInfo(i)
+            local secret = issecretvalue and (issecretvalue(haveTotem) or issecretvalue(startTime) or issecretvalue(duration))
+            local show = true
+            if not secret then
+                -- An empty totem slot can report a duration of 0, so only a running totem counts
+                show = haveTotem and duration and duration > 0 and (startTime or 0) + duration > now
             end
+
+            slot.bar:SetShown(show and true or false)
         end
     end)
 
