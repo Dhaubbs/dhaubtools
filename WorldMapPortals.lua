@@ -44,13 +44,27 @@ local function mapButtonsEnabled()
     return DhaubtoolsDB == nil or DhaubtoolsDB.mapPortals ~= false
 end
 
-local function IsKnown(spellID)
-    if IsPlayerSpell then return IsPlayerSpell(spellID) end
-    return IsSpellKnown and IsSpellKnown(spellID) or false
-end
-
 local function SpellName(spellID)
     return C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID)
+end
+
+-- Spellbook lookup by name, the same way WarlockPets finds its summons.
+local SPELL_BANK = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or BOOKTYPE_SPELL
+local function InSpellbook(name)
+    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+        local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
+        for i = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+            if C_SpellBook.GetSpellBookItemName(i, SPELL_BANK) == name then return true end
+        end
+    end
+    return false
+end
+
+local function IsKnown(spellID)
+    if IsPlayerSpell and IsPlayerSpell(spellID) then return true end
+    if IsSpellKnown and IsSpellKnown(spellID) then return true end
+    local name = SpellName(spellID)
+    return name ~= nil and InSpellbook(name)
 end
 
 local function SpellTexture(spellID)
