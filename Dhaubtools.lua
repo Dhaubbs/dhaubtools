@@ -145,6 +145,7 @@ local function printHelp()
     print("  /dht price | cooking | skillup | verdict | autoscan - toggle a Sell or Cook display option")
     print("  /dht scan | recipes | status | debug - Sell or Cook checks")
     print("  /dht skill <n> | lookahead <n> | lines <n> | id <item> - Sell or Cook settings and lookups")
+    print("  /dht mapdebug - mage map teleport icon diagnostics (open the map first)")
     print("  The Cleanup button in the bag header opens Quest Item Removal")
 end
 
@@ -157,6 +158,8 @@ SlashCmdList["DHAUBTOOLS"] = function(msg)
         printHelp()
     elseif cmd == "totems" then
         Settings.OpenToCategory(ns.classCategory:GetID())
+    elseif cmd == "mapdebug" then
+        if ns.MapPortalsDebug then ns.MapPortalsDebug() else print("|cff33ff99DHT|r WorldMapPortals not loaded") end
     else
         SOC.RunCommand(msg)
     end
