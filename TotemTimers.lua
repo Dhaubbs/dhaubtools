@@ -262,16 +262,18 @@ if classToken == "SHAMAN" then
 
         for i, slot in ipairs(SLOTS) do
             -- The drain comes from the game's secret-safe duration, so it also works in combat
+            -- GetTotemDuration returns nothing for an empty slot, so only drain when a duration exists.
             -- Interpolation 0 = Immediate, direction 1 = RemainingTime (plain numbers, the Enum lookup returned nil)
-            if GetTotemDuration then
-                slot.fill:SetTimerDuration(GetTotemDuration(i), 0, 1)
+            local totemDuration = GetTotemDuration and GetTotemDuration(i)
+            if totemDuration then
+                slot.fill:SetTimerDuration(totemDuration, 0, 1)
             end
 
             -- In combat GetTotemInfo returns secret values that addon code can't test, so the
-            -- bar stays shown there. Out of combat, a bar shows only while its totem is up.
+            -- bar shows only when the game reports a duration. Out of combat, it also needs a running totem.
             local haveTotem, _, startTime, duration = GetTotemInfo(i)
             local secret = issecretvalue and (issecretvalue(haveTotem) or issecretvalue(startTime) or issecretvalue(duration))
-            local show = true
+            local show = totemDuration ~= nil
             if not secret then
                 -- An empty totem slot can report a duration of 0, so only a running totem counts
                 show = haveTotem and duration and duration > 0 and (startTime or 0) + duration > now
