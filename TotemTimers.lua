@@ -265,10 +265,13 @@ if classToken == "SHAMAN" then
         local now = GetTime()
 
         for i, slot in ipairs(SLOTS) do
-            -- An empty totem slot can report a duration of 0, so only a running totem counts
             local haveTotem, _, startTime, duration = GetTotemInfo(i)
+            -- In combat the game returns secret values here, and addon code may not test or
+            -- compute with them. Hide the bar instead of erroring every frame.
+            local secret = issecretvalue and (issecretvalue(haveTotem) or issecretvalue(startTime) or issecretvalue(duration))
+            -- An empty totem slot can report a duration of 0, so only a running totem counts
             local fraction = 0
-            if haveTotem and duration and duration > 0 then
+            if not secret and haveTotem and duration and duration > 0 then
                 fraction = math.min(((startTime or 0) + duration - now) / duration, 1)
             end
 
