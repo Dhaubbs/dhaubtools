@@ -262,10 +262,9 @@ if classToken == "SHAMAN" then
 
         for i, slot in ipairs(SLOTS) do
             -- The drain comes from the game's secret-safe duration, so it also works in combat
+            -- Interpolation 0 = Immediate, direction 1 = RemainingTime (plain numbers, the Enum lookup returned nil)
             if GetTotemDuration then
-                slot.fill:SetTimerDuration(GetTotemDuration(i),
-                    Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.Immediate,
-                    Enum.StatusBarTimerDirection and Enum.StatusBarTimerDirection.RemainingTime)
+                slot.fill:SetTimerDuration(GetTotemDuration(i), 0, 1)
             end
 
             -- In combat GetTotemInfo returns secret values that addon code can't test, so the
