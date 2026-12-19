@@ -1,7 +1,8 @@
 -- Quest Item Removal: highlights leftover quest items in your bags and lets you destroy them.
--- A quest item is leftover when no active quest needs it (quests already turned in,
--- or RP/junk quest items with no quest left). Destroying always asks for confirmation
--- first, and the slot is re-checked before anything is deleted.
+-- A quest item is leftover when its quest was turned in or is no longer in your log.
+-- Quest items the client can't tie to a quest are listed in the window as "your call"
+-- (never highlighted). Destroying always asks for confirmation first, and the slot is
+-- re-checked before anything is deleted.
 -- Configure in Esc > Options > AddOns > Dhaubtools > Quest Item Removal.
 
 local addonName, ns = ...
@@ -11,6 +12,7 @@ local BAG_COUNT = 5 -- bag 0 (backpack) through 4, plus 5 (reagent bag where it 
 local MAX_ROWS = 14
 local ROW_HEIGHT = 26
 local POPUP_NAME = "DHAUBTOOLS_DESTROY_ITEM"
+local YOUR_CALL_REASON = "no quest linked, your call"
 
 local highlightEnabled = true
 local leftover = {}   -- entries from the last scan
@@ -54,13 +56,22 @@ local function getLeftoverReason(bag, slot)
     return "no active quest", questID
 end
 
+-- A quest item the client gives no quest ID for, and that isn't active. The addon can't tell
+-- whether a quest still needs it, so only the player decides.
+local function isYourCallItem(bag, slot)
+    local questInfo = C_Container.GetContainerItemQuestInfo(bag, slot)
+    return questInfo ~= nil and questInfo.isQuestItem == true and not questInfo.isActive
+        and (not questInfo.questID or questInfo.questID <= 0)
+end
+
 local function scanBags()
     leftover = {}
     leftoverAt = {}
     for bag = 0, BAG_COUNT do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local reason = getLeftoverReason(bag, slot)
-            local info = reason and C_Container.GetContainerItemInfo(bag, slot)
+            local yourCall = not reason and isYourCallItem(bag, slot)
+            local info = (reason or yourCall) and C_Container.GetContainerItemInfo(bag, slot)
             if info then
                 leftover[#leftover + 1] = {
                     bag = bag,
@@ -68,9 +79,12 @@ local function scanBags()
                     itemID = info.itemID,
                     link = info.hyperlink,
                     count = info.stackCount or 1,
-                    reason = reason,
+                    reason = reason or YOUR_CALL_REASON,
+                    yourCall = yourCall,
                 }
-                leftoverAt[slotKey(bag, slot)] = true
+                if reason then
+                    leftoverAt[slotKey(bag, slot)] = true
+                end
             end
         end
     end
@@ -130,7 +144,7 @@ end
 local function destroyEntry(entry)
     -- Bags may have changed since the list was built, so check the slot again
     local info = C_Container.GetContainerItemInfo(entry.bag, entry.slot)
-    local stillLeftover = getLeftoverReason(entry.bag, entry.slot) ~= nil
+    local stillLeftover = getLeftoverReason(entry.bag, entry.slot) ~= nil or isYourCallItem(entry.bag, entry.slot)
     if info and info.itemID == entry.itemID and stillLeftover then
         ClearCursor()
         C_Container.PickupContainerItem(entry.bag, entry.slot)
@@ -220,7 +234,7 @@ updateList = function()
     if #leftover == 0 then
         frame.summary:SetText("No leftover quest items in your bags.")
     else
-        frame.summary:SetText(#leftover .. " leftover quest item(s). Destroying asks for confirmation first.")
+        frame.summary:SetText(#leftover .. " quest item(s). Destroying asks for confirmation first.")
     end
 
     for index, row in ipairs(frame.rows) do
@@ -267,7 +281,13 @@ end)
 -- Number of leftover items in the bags, used by the login summary.
 ns.CountLeftoverItems = function()
     refresh()
-    return #leftover
+    local count = 0
+    for _, entry in ipairs(leftover) do
+        if not entry.yourCall then
+            count = count + 1
+        end
+    end
+    return count
 end
 
 -- Events that can change which bag slots hold leftover quest items
@@ -433,6 +453,7 @@ description:SetJustifyH("LEFT")
 description:SetText("Leftover quest items are quest items that no active quest needs: "
     .. "quests already turned in, or quests you no longer have. "
     .. "Items for quests in your log are never flagged. "
+    .. "Quest items the client can't tie to a quest are listed as \"your call\" in the window only. "
     .. "Destroying always asks for confirmation first.")
 
 local highlightCheck = CreateFrame("CheckButton", "DhaubtoolsHighlightCheck", panel, "UICheckButtonTemplate")
