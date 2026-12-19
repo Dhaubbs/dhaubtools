@@ -43,7 +43,8 @@ local function getLeftoverReason(bag, slot)
     end
     local questID = questInfo.questID
     if not questID or questID <= 0 then
-        return nil -- no quest named, so we cannot tell whether it is still needed
+        -- RP/junk quest item that names no quest: nothing can still need it
+        return "no quest attached", nil
     end
     if isInQuestLog(questID) then
         return nil
@@ -259,6 +260,11 @@ hooksecurefunc(GameTooltip, "SetBagItem", function(tooltip, bag, slot)
     if bag < 0 or bag > BAG_COUNT then return end
     local reason, questID = getLeftoverReason(bag, slot)
     if not reason then return end
+    if not questID then
+        tooltip:AddLine("Leftover: quest item with no quest attached.", 1, 0.5, 0.25, true)
+        tooltip:Show()
+        return
+    end
     local detail = reason == "quest turned in" and "was turned in" or "is not in your log"
     tooltip:AddLine(("Leftover: quest \"%s\" %s."):format(questTitle(questID), detail), 1, 0.5, 0.25, true)
     tooltip:Show()
